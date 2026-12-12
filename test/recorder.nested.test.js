@@ -4,12 +4,13 @@
  * (tự động / 📌 ghim / « thu gọn / 📦 mở lại). Chuột: hàm người thật của scripts/ (hoverEl, clickVisibly) -- không dùng page.click.
  * Chạy: node test/recorder.nested.test.js   (PW_CHROMIUM=đường/dẫn/chrome; mặc định /opt/pw-browsers/chromium nếu có)
  */
+require('../scriptsPath'); // require('common/...') trong scripts/ cần dòng này khi chạy ngoài server
 const http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert');
 const { chromium } = require('playwright');
 process.env.PM_NO_CLIPBOARD = '1'; // test không ghi đè clipboard của máy
 process.env.PM_REC_OPEN_SHADOW = '1'; // giao diện recorder dùng shadow DOM mở để locator thấy nút (chạy trong thế giới cách ly nên không vá attachShadow được)
 const rec = require('../recorder');
-const helpers = require('../scripts/helpers');
+const helpers = require('../scripts/common/helpers');
 
 const SCRIPTS = path.join(__dirname, '..', 'scripts'), ID = 'test-nested', AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
 let page = null, done = 0;

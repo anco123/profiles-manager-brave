@@ -1,0 +1,2359 @@
+{
+  "generatedAt": "2026-12-09T02:14:56.029Z",
+  "commit": "7db948b (+ thay đổi chưa commit)",
+  "sourceHash": "1cbf5c7ad6f8",
+  "actions": [
+    {
+      "group": "Thao tác",
+      "id": "clickEl",
+      "name": "clickEl -- Click",
+      "desc": "lăn tới, đi chuột thật, nhấn kiểu người",
+      "code": "await clickEl(page.locator('SELECTOR'));",
+      "require": "const { clickEl } = require('common/xlv1_actions');",
+      "keys": "click bam nhan",
+      "recorder": "click"
+    },
+    {
+      "group": "Thao tác",
+      "id": "typeEl",
+      "name": "typeEl -- Gõ chữ",
+      "desc": "click vào ô rồi gõ kiểu người (xoá chữ cũ trước)",
+      "code": "await typeEl(page.locator('SELECTOR'), 'TEXT');",
+      "require": "const { typeEl } = require('common/xlv1_actions');",
+      "keys": "type go nhap fill input",
+      "recorder": "type"
+    },
+    {
+      "group": "Thao tác",
+      "id": "typeElEnter",
+      "name": "typeEl + Enter",
+      "desc": "gõ xong nhấn Enter",
+      "code": "await typeEl(page.locator('SELECTOR'), 'TEXT', { enter: true });",
+      "require": "const { typeEl } = require('common/xlv1_actions');",
+      "keys": "type go enter submit",
+      "recorder": ""
+    },
+    {
+      "group": "Thao tác",
+      "id": "hoverEl",
+      "name": "hoverEl -- Rê chuột tới",
+      "desc": "đi chuột thật tới phần tử (không click)",
+      "code": "await hoverEl(page.locator('SELECTOR'));",
+      "require": "const { hoverEl } = require('common/xlv1_actions');",
+      "keys": "hover re di chuot",
+      "recorder": "hover"
+    },
+    {
+      "group": "Thao tác",
+      "id": "dblClickEl",
+      "name": "dblClickEl -- Nhấp đúp",
+      "desc": "đi chuột thật rồi nhấn 2 lần sát nhau",
+      "code": "await dblClickEl(page.locator('SELECTOR'));",
+      "require": "const { dblClickEl } = require('common/xlv1_actions');",
+      "keys": "dblclick double nhap dup",
+      "recorder": "dblclick"
+    },
+    {
+      "group": "Thao tác",
+      "id": "rightClickEl",
+      "name": "rightClickEl -- Chuột phải",
+      "desc": "đi chuột thật rồi nhấn chuột phải",
+      "code": "await rightClickEl(page.locator('SELECTOR'));",
+      "require": "const { rightClickEl } = require('common/xlv1_actions');",
+      "keys": "right chuot phai contextmenu",
+      "recorder": "rightClick"
+    },
+    {
+      "group": "Thao tác",
+      "id": "checkEl",
+      "name": "checkEl -- Tick chọn",
+      "desc": "tick checkbox / radio (đang tick rồi thì thôi)",
+      "code": "await checkEl(page.locator('SELECTOR'));",
+      "require": "const { checkEl } = require('common/xlv1_actions');",
+      "keys": "check tick chon checkbox radio",
+      "recorder": "check"
+    },
+    {
+      "group": "Thao tác",
+      "id": "uncheckEl",
+      "name": "checkEl(false) -- Bỏ tick",
+      "desc": "bỏ tick (đang bỏ rồi thì thôi)",
+      "code": "await checkEl(page.locator('SELECTOR'), false);",
+      "require": "const { checkEl } = require('common/xlv1_actions');",
+      "keys": "uncheck bo tick",
+      "recorder": "uncheck"
+    },
+    {
+      "group": "Thao tác",
+      "id": "scrollEl",
+      "name": "scrollEl -- Cuộn tới",
+      "desc": "lăn chuột thật cho tới khi phần tử hiện trong màn hình",
+      "code": "await scrollEl(page.locator('SELECTOR'));",
+      "require": "const { scrollEl } = require('common/xlv1_actions');",
+      "keys": "scroll cuon lan",
+      "recorder": "scroll"
+    },
+    {
+      "group": "Thao tác",
+      "id": "pressKeyEl",
+      "name": "Click + nhấn phím",
+      "desc": "click vào phần tử rồi nhấn 1 phím (TEXT = tên phím)",
+      "code": "await clickEl(page.locator('SELECTOR')); await page.keyboard.press('Enter');",
+      "require": "const { clickEl } = require('common/xlv1_actions');",
+      "keys": "press phim key enter tab escape",
+      "recorder": "pressKey"
+    },
+    {
+      "group": "Thao tác",
+      "id": "selectOption",
+      "name": "selectOption -- Chọn option",
+      "desc": "đi chuột tới ô chọn rồi chọn giá trị",
+      "code": "await hoverEl(page.locator('SELECTOR')); await page.locator('SELECTOR').selectOption('VALUE');",
+      "require": "const { hoverEl } = require('common/xlv1_actions');",
+      "keys": "select chon option dropdown",
+      "recorder": "select"
+    },
+    {
+      "group": "Thao tác",
+      "id": "setInputFiles",
+      "name": "setInputFiles -- Tải file lên",
+      "desc": "đưa file vào ô chọn file (TEXT = đường dẫn)",
+      "code": "await page.locator('SELECTOR').setInputFiles('duong/dan/file');",
+      "require": "",
+      "keys": "upload tai len file",
+      "recorder": "upload"
+    },
+    {
+      "group": "Đọc",
+      "id": "getText",
+      "name": "getText -- Lấy chữ",
+      "desc": "chữ của phần tử ('' nếu không có)",
+      "code": "const text = await getText(page.locator('SELECTOR'));",
+      "require": "const { getText } = require('common/xlv1_actions');",
+      "keys": "text lay chu doc",
+      "recorder": "getText"
+    },
+    {
+      "group": "Đọc",
+      "id": "getAttribute",
+      "name": "getAttribute -- Lấy thuộc tính",
+      "desc": "giá trị 1 thuộc tính (TEXT = tên thuộc tính, mặc định href)",
+      "code": "const v = await page.locator('SELECTOR').getAttribute('href');",
+      "require": "",
+      "keys": "attr thuoc tinh href",
+      "recorder": "getAttr"
+    },
+    {
+      "group": "Đọc",
+      "id": "count",
+      "name": "count -- Đếm",
+      "desc": "số phần tử khớp selector",
+      "code": "const n = await page.locator('SELECTOR').count();",
+      "require": "",
+      "keys": "count dem so luong",
+      "recorder": "count"
+    },
+    {
+      "group": "Đọc",
+      "id": "isShown",
+      "name": "isShown -- Đang hiện?",
+      "desc": "kiểm tra ngay, không chờ (true / false)",
+      "code": "const shown = await isShown(page.locator('SELECTOR'));",
+      "require": "const { isShown } = require('common/xlv1_actions');",
+      "keys": "isshown hien visible",
+      "recorder": ""
+    },
+    {
+      "group": "Chờ / If",
+      "id": "waitEl",
+      "name": "waitEl -- Chờ hiện",
+      "desc": "chờ phần tử hiện ra (true / false, không ném lỗi)",
+      "code": "await waitEl(page.locator('SELECTOR'), 15000);",
+      "require": "const { waitEl } = require('common/xlv1_actions');",
+      "keys": "wait cho doi hien",
+      "recorder": "wait"
+    },
+    {
+      "group": "Chờ / If",
+      "id": "waitGone",
+      "name": "waitGone -- Chờ mất",
+      "desc": "chờ phần tử biến mất (loading, popup...)",
+      "code": "await waitGone(page.locator('SELECTOR'), 15000);",
+      "require": "const { waitGone } = require('common/xlv1_actions');",
+      "keys": "wait gone cho mat bien",
+      "recorder": "waitGone"
+    },
+    {
+      "group": "Chờ / If",
+      "id": "ifClick",
+      "name": "If hiện → Click",
+      "desc": "chờ tối đa 5s, có thì click, không thì bỏ qua",
+      "code": "if (await waitEl(page.locator('SELECTOR'), 5000)) await clickEl(page.locator('SELECTOR'));",
+      "require": "const { waitEl, clickEl } = require('common/xlv1_actions');",
+      "keys": "if neu hien click",
+      "recorder": "ifClick"
+    },
+    {
+      "group": "Chờ / If",
+      "id": "ifType",
+      "name": "If hiện → Gõ",
+      "desc": "chờ tối đa 5s, có thì gõ",
+      "code": "if (await waitEl(page.locator('SELECTOR'), 5000)) await typeEl(page.locator('SELECTOR'), 'TEXT');",
+      "require": "const { waitEl, typeEl } = require('common/xlv1_actions');",
+      "keys": "if neu hien go type",
+      "recorder": "ifType"
+    },
+    {
+      "group": "Chờ / If",
+      "id": "ifHover",
+      "name": "If hiện → Hover",
+      "desc": "chờ tối đa 5s, có thì rê chuột tới",
+      "code": "if (await waitEl(page.locator('SELECTOR'), 5000)) await hoverEl(page.locator('SELECTOR'));",
+      "require": "const { waitEl, hoverEl } = require('common/xlv1_actions');",
+      "keys": "if neu hien hover",
+      "recorder": "ifHover"
+    },
+    {
+      "group": "Chờ / If",
+      "id": "ifShownBlock",
+      "name": "if (isShown) { ... }",
+      "desc": "khối if theo phần tử đang hiện",
+      "code": "if (await isShown(page.locator('SELECTOR'))) {\n  \n}",
+      "require": "const { isShown } = require('common/xlv1_actions');",
+      "keys": "if neu block",
+      "recorder": ""
+    },
+    {
+      "group": "Chờ / If",
+      "id": "ifElse",
+      "name": "if / else if / else",
+      "desc": "rẽ nhánh theo phần tử nào đang hiện",
+      "code": "if (await isShown(page.locator('SELECTOR'))) {\n  \n} else if (await isShown(page.locator('SELECTOR_B'))) {\n  \n} else {\n  log('Không thấy phần tử nào');\n}",
+      "require": "const { isShown } = require('common/xlv1_actions');",
+      "keys": "if else neu khong",
+      "recorder": ""
+    },
+    {
+      "group": "Chờ / If",
+      "id": "waitAny",
+      "name": "waitAny -- Nhánh: cái nào hiện trước",
+      "desc": "chờ nhiều phần tử, cái nào hiện trước thì làm việc của nó",
+      "code": "const which = await waitAny([page.locator('SELECTOR'), page.locator('SELECTOR_B')], 15000);\nif (which === 0) {\n  \n} else if (which === 1) {\n  \n} else {\n  log('Không thấy cái nào');\n}",
+      "require": "const { waitAny } = require('common/xlv1_actions');",
+      "keys": "waitany nhanh branch cai nao truoc",
+      "recorder": ""
+    },
+    {
+      "group": "Vòng lặp",
+      "id": "whileTrue",
+      "name": "while (true) -- lặp tới khi break",
+      "desc": "mỗi vòng xét lần lượt các if, gặp cái nào thì làm rồi quét lại",
+      "code": "while (true) {\n  if (await isShown(page.locator('SELECTOR'))) { await clickEl(page.locator('SELECTOR')); continue; }\n  if (await isShown(page.locator('SELECTOR_DONE'))) break;\n  await pause(page, 400, 800);\n}",
+      "require": "const { isShown, clickEl, pause } = require('common/xlv1_actions');",
+      "keys": "while lap loop vong",
+      "recorder": ""
+    },
+    {
+      "group": "Vòng lặp",
+      "id": "forEachItem",
+      "name": "for ... of -- với từng item",
+      "desc": "làm 1 việc trên từng item của danh sách",
+      "code": "for (const item of await page.locator('SELECTOR').all()) await clickEl(item.locator('SELECTOR_TRONG_ITEM'));",
+      "require": "const { clickEl } = require('common/xlv1_actions');",
+      "keys": "for each tung item lap danh sach",
+      "recorder": ""
+    },
+    {
+      "group": "Vòng lặp",
+      "id": "whileHandle",
+      "name": "whileHandle -- xử lý popup tới khi xong",
+      "desc": "phần tử nào hiện thì làm việc của nó, tới khi gặp done",
+      "code": "const res = await whileHandle([\n  { el: page.locator('SELECTOR'), click: true },\n  { el: page.locator('SELECTOR_DONE'), done: true },\n], { timeout: 60000 });\nif (!res.ok) throw new Error('whileHandle: ' + res.reason);",
+      "require": "const { whileHandle } = require('common/xlv1_actions');",
+      "keys": "whilehandle popup xu ly",
+      "recorder": ""
+    },
+    {
+      "group": "Tab",
+      "id": "clickNewTab",
+      "name": "clickNewTab -- Click mở tab mới",
+      "desc": "click rồi xem có tab mới không (null = không), xong đóng tab phụ",
+      "code": "const newTab = await clickNewTab(page.locator('SELECTOR'));\nif (newTab) {\n  \n}\nawait closeOtherTabs(page);",
+      "require": "const { clickNewTab, closeOtherTabs } = require('common/xlv1_actions');",
+      "keys": "tab moi newtab popup",
+      "recorder": ""
+    },
+    {
+      "group": "Tab",
+      "id": "closeOtherTabs",
+      "name": "closeOtherTabs -- Đóng tab phụ",
+      "desc": "đóng hết tab, chỉ giữ tab đầu tiên",
+      "code": "await closeOtherTabs(page);",
+      "require": "const { closeOtherTabs } = require('common/xlv1_actions');",
+      "keys": "dong tab close",
+      "recorder": ""
+    },
+    {
+      "group": "Trang",
+      "id": "goto",
+      "name": "page.goto -- Mở trang",
+      "desc": "mở 1 URL",
+      "code": "await page.goto('https://');",
+      "require": "",
+      "keys": "goto mo trang url",
+      "recorder": ""
+    },
+    {
+      "group": "Trang",
+      "id": "reload",
+      "name": "page.reload -- Tải lại",
+      "desc": "tải lại trang",
+      "code": "await page.reload();",
+      "require": "",
+      "keys": "reload tai lai",
+      "recorder": ""
+    },
+    {
+      "group": "Trang",
+      "id": "goBack",
+      "name": "page.goBack -- Quay lại",
+      "desc": "về trang trước",
+      "code": "await page.goBack();",
+      "require": "",
+      "keys": "back quay lai",
+      "recorder": ""
+    },
+    {
+      "group": "Trang",
+      "id": "loadState",
+      "name": "waitForLoadState -- Chờ tải xong",
+      "desc": "chờ trang tải xong DOM",
+      "code": "await page.waitForLoadState('domcontentloaded');",
+      "require": "",
+      "keys": "load cho tai xong",
+      "recorder": ""
+    },
+    {
+      "group": "Trang",
+      "id": "screenshot",
+      "name": "xlv2_getScreenShot -- Chụp màn hình",
+      "desc": "chụp các phần tử, lưu theo dòng Excel",
+      "code": "await xlv2_getScreenShot(page, log, [page.locator('SELECTOR')], row.__excelRow);",
+      "require": "const { xlv2_getScreenShot } = require('common/xlv2_getScreenShot');",
+      "keys": "screenshot chup man hinh anh",
+      "recorder": ""
+    },
+    {
+      "group": "Chuột / phím",
+      "id": "moveMouseVisibly",
+      "name": "moveMouseVisibly -- Đi chuột tới điểm",
+      "desc": "đi chuột kiểu người (Fitts) tới toạ độ x, y",
+      "code": "await moveMouseVisibly(page, X, Y);",
+      "require": "const { moveMouseVisibly } = require('common/helpers');",
+      "keys": "move di chuot mouse toa do",
+      "recorder": ""
+    },
+    {
+      "group": "Chuột / phím",
+      "id": "ambientMouseMove",
+      "name": "ambientMouseMove -- Lượn chuột vu vơ",
+      "desc": "lượn chuột nhẹ như người đang đọc (trong lúc chờ)",
+      "code": "await ambientMouseMove(page, moveMouseVisibly);",
+      "require": "const { ambientMouseMove } = require('xlv/xlv3_interactXHome');\nconst { moveMouseVisibly } = require('common/helpers');",
+      "keys": "ambient luon chuot idle ranh",
+      "recorder": ""
+    },
+    {
+      "group": "Chuột / phím",
+      "id": "pause",
+      "name": "pause -- Nghỉ ngẫu nhiên",
+      "desc": "nghỉ min..max ms, rung chuột nhẹ trong lúc chờ",
+      "code": "await pause(page, 800, 2000);",
+      "require": "const { pause } = require('common/xlv1_actions');",
+      "keys": "pause nghi cho sleep wait",
+      "recorder": ""
+    },
+    {
+      "group": "Chuột / phím",
+      "id": "humanType",
+      "name": "humanType -- Gõ phím kiểu người",
+      "desc": "gõ vào chỗ đang focus, nhịp gõ của profile",
+      "code": "await humanType(page, 'TEXT');",
+      "require": "const { humanType } = require('common/xlv1_humanInput');",
+      "keys": "humantype go phim",
+      "recorder": ""
+    },
+    {
+      "group": "Chuột / phím",
+      "id": "humanWheel",
+      "name": "humanWheel -- Lăn chuột",
+      "desc": "lăn chuột thật (dương = xuống)",
+      "code": "await humanWheel(page, 600);",
+      "require": "const { humanWheel } = require('common/xlv1_humanInput');",
+      "keys": "wheel lan chuot cuon",
+      "recorder": ""
+    },
+    {
+      "group": "Chuột / phím",
+      "id": "keyPress",
+      "name": "keyboard.press -- Nhấn phím",
+      "desc": "nhấn 1 phím (Enter, Escape, Tab, Control+A...)",
+      "code": "await page.keyboard.press('Enter');",
+      "require": "",
+      "keys": "press phim key enter escape tab",
+      "recorder": ""
+    },
+    {
+      "group": "Dữ liệu",
+      "id": "row",
+      "name": "row -- Dòng Excel của profile",
+      "desc": "dòng Excel / input của profile đang chạy (row.D, row.__excelRow...)",
+      "code": "const row = input ? JSON.parse(input) : {};",
+      "require": "",
+      "keys": "row dong input excel",
+      "recorder": ""
+    },
+    {
+      "group": "Dữ liệu",
+      "id": "readGoogleSheetCell",
+      "name": "readGoogleSheetCell -- Đọc ô Google Sheet",
+      "desc": "ô ở dòng hiện tại, cột (chữ / tên cột), tab",
+      "code": "const v = readGoogleSheetCell(row, 'D', 'TAB');",
+      "require": "const { readGoogleSheetCell } = require('./readGoogleSheetCell');",
+      "keys": "sheet google doc o",
+      "recorder": ""
+    },
+    {
+      "group": "Dữ liệu",
+      "id": "readExcelCell",
+      "name": "readExcelCell -- Đọc ô Excel",
+      "desc": "đọc 1 ô của snapshot Excel (dòng, cột)",
+      "code": "const v = readExcelCell(row.__excelRow, 'D');",
+      "require": "const { readExcelCell } = require('common/xlv1_readExcelCell');",
+      "keys": "excel doc o read",
+      "recorder": ""
+    },
+    {
+      "group": "Dữ liệu",
+      "id": "writeExcelCell",
+      "name": "writeExcelCell -- Ghi ô Excel",
+      "desc": "ghi kết quả vào 1 ô (dòng, cột, giá trị)",
+      "code": "await writeExcelCell(row.__excelRow, 'J', 'Done');",
+      "require": "const { writeExcelCell } = require('./writeExcelCell');",
+      "keys": "excel ghi o write",
+      "recorder": ""
+    },
+    {
+      "group": "Dữ liệu",
+      "id": "log",
+      "name": "log -- Ghi log",
+      "desc": "hiện 1 dòng ở màn hình Run",
+      "code": "log('TEXT');",
+      "require": "",
+      "keys": "log in ghi",
+      "recorder": ""
+    },
+    {
+      "group": "Cú pháp",
+      "id": "tryCatch",
+      "name": "try / catch",
+      "desc": "bắt lỗi, chạy tiếp",
+      "code": "try {\n  \n} catch (e) {\n  log('Lỗi: ' + e.message);\n}",
+      "require": "",
+      "keys": "try catch loi bat",
+      "recorder": ""
+    },
+    {
+      "group": "Cú pháp",
+      "id": "throw",
+      "name": "throw -- Báo lỗi dừng script",
+      "desc": "dừng script với 1 lỗi",
+      "code": "throw new Error('TEXT');",
+      "require": "",
+      "keys": "throw loi dung",
+      "recorder": ""
+    }
+  ],
+  "functions": [
+    {
+      "module": "common/helpers",
+      "name": "waitAndScreenshot",
+      "call": "await waitAndScreenshot(page, path = 'data/screenshot.png')",
+      "kind": "async",
+      "doc": "(chưa có chú thích trong code)",
+      "require": "const { waitAndScreenshot } = require('common/helpers');",
+      "where": "scripts/common/helpers.js:5",
+      "level": "tiện ích"
+    },
+    {
+      "module": "common/helpers",
+      "name": "getPageInfo",
+      "call": "await getPageInfo(page)",
+      "kind": "async",
+      "doc": "(chưa có chú thích trong code)",
+      "require": "const { getPageInfo } = require('common/helpers');",
+      "where": "scripts/common/helpers.js:18",
+      "level": "tiện ích"
+    },
+    {
+      "module": "common/helpers",
+      "name": "totp",
+      "call": "totp(secretBase32, digits = 6, stepSeconds = 30)",
+      "kind": "sync",
+      "doc": "(chưa có chú thích trong code)",
+      "require": "const { totp } = require('common/helpers');",
+      "where": "scripts/common/helpers.js:25",
+      "level": "tiện ích"
+    },
+    {
+      "module": "common/helpers",
+      "name": "showVisibleCursor",
+      "call": "await showVisibleCursor(page)",
+      "kind": "async",
+      "doc": "(chưa có chú thích trong code)",
+      "require": "const { showVisibleCursor } = require('common/helpers');",
+      "where": "scripts/common/helpers.js:105",
+      "level": "tiện ích"
+    },
+    {
+      "module": "common/helpers",
+      "name": "moveMouseVisibly",
+      "call": "await moveMouseVisibly(page, x, y, steps, targetSize = 40)",
+      "kind": "async",
+      "doc": "(chưa có chú thích trong code)",
+      "require": "const { moveMouseVisibly } = require('common/helpers');",
+      "where": "scripts/common/helpers.js:145",
+      "level": "tiện ích"
+    },
+    {
+      "module": "common/helpers",
+      "name": "clickVisibly",
+      "call": "await clickVisibly(page, locatorOrBox, timeout = 15000)",
+      "kind": "async",
+      "doc": "(chưa có chú thích trong code)",
+      "require": "const { clickVisibly } = require('common/helpers');",
+      "where": "scripts/common/helpers.js:214",
+      "level": "tiện ích"
+    },
+    {
+      "module": "common/helpers",
+      "name": "typeVisibly",
+      "call": "await typeVisibly(page, locator, text, delay = 70, timeout = 15000)",
+      "kind": "async",
+      "doc": "(chưa có chú thích trong code)",
+      "require": "const { typeVisibly } = require('common/helpers');",
+      "where": "scripts/common/helpers.js:309",
+      "level": "tiện ích"
+    },
+    {
+      "module": "common/helpers",
+      "name": "focusFieldVaried",
+      "call": "await focusFieldVaried(page, locator, timeout = 15000)",
+      "kind": "async",
+      "doc": "(chưa có chú thích trong code)",
+      "require": "const { focusFieldVaried } = require('common/helpers');",
+      "where": "scripts/common/helpers.js:369",
+      "level": "tiện ích"
+    },
+    {
+      "module": "common/helpers",
+      "name": "confirmStepVaried",
+      "call": "await confirmStepVaried(page, buttonLocator, timeout = 15000)",
+      "kind": "async",
+      "doc": "(chưa có chú thích trong code)",
+      "require": "const { confirmStepVaried } = require('common/helpers');",
+      "where": "scripts/common/helpers.js:394",
+      "level": "tiện ích"
+    },
+    {
+      "module": "common/helpers",
+      "name": "typeWithJitter",
+      "call": "await typeWithJitter(page, locator, text, minDelay = 40, maxDelay = 160, timeout = 15000)",
+      "kind": "async",
+      "doc": "(chưa có chú thích trong code)",
+      "require": "const { typeWithJitter } = require('common/helpers');",
+      "where": "scripts/common/helpers.js:436",
+      "level": "tiện ích"
+    },
+    {
+      "module": "common/helpers",
+      "name": "humanPause",
+      "call": "await humanPause(page, minMs = 500, maxMs = 1600)",
+      "kind": "async",
+      "doc": "(chưa có chú thích trong code)",
+      "require": "const { humanPause } = require('common/helpers');",
+      "where": "scripts/common/helpers.js:444",
+      "level": "tiện ích"
+    },
+    {
+      "module": "common/xlv1_actions",
+      "name": "useLog",
+      "call": "useLog(fn)",
+      "kind": "sync",
+      "doc": "(chưa có chú thích trong code)",
+      "require": "const { useLog } = require('common/xlv1_actions');",
+      "where": "scripts/common/xlv1_actions.js:40",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_actions",
+      "name": "isShown",
+      "call": "await isShown(el)",
+      "kind": "async",
+      "doc": "Phần tử đang hiện trên trang chưa (kiểm tra ngay, không chờ)",
+      "require": "const { isShown } = require('common/xlv1_actions');",
+      "where": "scripts/common/xlv1_actions.js:58",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_actions",
+      "name": "waitEl",
+      "call": "await waitEl(el, timeout = 15000)",
+      "kind": "async",
+      "doc": "Chờ phần tử hiện ra -- true/false, không throw",
+      "require": "const { waitEl } = require('common/xlv1_actions');",
+      "where": "scripts/common/xlv1_actions.js:61",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_actions",
+      "name": "waitGone",
+      "call": "await waitGone(el, timeout = 15000)",
+      "kind": "async",
+      "doc": "Chờ phần tử biến mất (popup đóng, loading xong...)",
+      "require": "const { waitGone } = require('common/xlv1_actions');",
+      "where": "scripts/common/xlv1_actions.js:68",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_actions",
+      "name": "waitAny",
+      "call": "await waitAny(els, timeout = 15000)",
+      "kind": "async",
+      "doc": "Chờ 1 trong nhiều phần tử hiện ra trước -- trả index cái hiện ra (-1 nếu hết giờ). VD: đăng nhập xong thì ra Home hay ra ô 2FA?",
+      "require": "const { waitAny } = require('common/xlv1_actions');",
+      "where": "scripts/common/xlv1_actions.js:75",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_actions",
+      "name": "scrollEl",
+      "call": "await scrollEl(el)",
+      "kind": "async",
+      "doc": "Lăn chuột thật tới phần tử (không nhảy tức thời như scrollIntoViewIfNeeded)",
+      "require": "const { scrollEl } = require('common/xlv1_actions');",
+      "where": "scripts/common/xlv1_actions.js:86",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_actions",
+      "name": "hoverEl",
+      "call": "await hoverEl(el)",
+      "kind": "async",
+      "doc": "Di chuột tới phần tử (hover -- mở menu, hiện tooltip...)",
+      "require": "const { hoverEl } = require('common/xlv1_actions');",
+      "where": "scripts/common/xlv1_actions.js:94",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_actions",
+      "name": "clickEl",
+      "call": "await clickEl(el, timeout = 15000)",
+      "kind": "async",
+      "doc": "Click tự nhiên: chờ hiện -> lăn tới -> đi chuột -> nhấn",
+      "require": "const { clickEl } = require('common/xlv1_actions');",
+      "where": "scripts/common/xlv1_actions.js:105",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_actions",
+      "name": "typeEl",
+      "call": "await typeEl(el, text, opts = {})",
+      "kind": "async",
+      "doc": "Click vào ô rồi gõ như người. Ô đang có chữ thì Ctrl+A xoá trước (opts.clear=false để giữ lại). opts.enter=true: gõ xong nhấn Enter.",
+      "require": "const { typeEl } = require('common/xlv1_actions');",
+      "where": "scripts/common/xlv1_actions.js:113",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_actions",
+      "name": "getText",
+      "call": "await getText(el)",
+      "kind": "async",
+      "doc": "Lấy chữ của phần tử ('' nếu không có)",
+      "require": "const { getText } = require('common/xlv1_actions');",
+      "where": "scripts/common/xlv1_actions.js:155",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_actions",
+      "name": "pause",
+      "call": "await pause(pageOrEl, minMs = 500, maxMs = 1600)",
+      "kind": "async",
+      "doc": "Nghỉ như người (chuột rung nhẹ) -- truyền page hoặc 1 element bất kỳ",
+      "require": "const { pause } = require('common/xlv1_actions');",
+      "where": "scripts/common/xlv1_actions.js:158",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_actions",
+      "name": "whileHandle",
+      "call": "await whileHandle(rules, opts = {})",
+      "kind": "async",
+      "doc": "Vòng lặp xử lý: phần tử nào HIỆN RA thì làm việc của nó, lặp tới khi gặp rule done hoặc hết giờ. { el, click: true } -> hiện thì click { el, type: 'chữ', enter: true } -> hiện thì gõ (enter: gõ xong nhấn Enter) { el, do: async (el) => {...} } -> hiện thì chạy hàm tuỳ ý { el, done: true } -> hiện thì KẾT THÚC vòng lặp (thành công). Có thể kèm click/type -- làm xong rồi mới kết thúc. { el, fail: 'lý do' } -> hiện thì KẾT THÚC vòng lặp (thất bại), VD hiện chữ \"suspended\" max: số lần tối đa xử lý 1 rule (mặc định: click 3, type 1, do 3) -- tránh click mãi 1 nút không ăn opts: { timeout = 60000, id",
+      "require": "const { whileHandle } = require('common/xlv1_actions');",
+      "where": "scripts/common/xlv1_actions.js:174",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_actions",
+      "name": "clickNewTab",
+      "call": "await clickNewTab(el, opts = {})",
+      "kind": "async",
+      "doc": "Click rồi xem có tab mới mở ra không: có -> trả về tab mới (đã tải xong DOM), không -> null. Chờ tối đa `wait` ms tính từ SAU cú click (clickEl lăn + đi chuột mất vài giây -- tính từ trước cú click thì dễ hết giờ oan). Click không được cũng trả null. opts: số (= wait) hoặc { wait = 5000, tries = 1 }. tries > 1: chưa thấy tab thì tự click lại -- DÙNG CÁI NÀY thay vì tự bọc while: trong suốt mọi lần thử vẫn nghe tab mới, nên tab mở CHẬM của lần click trước vẫn bắt được (không click thêm ra tab nữa); lỡ 2 lần click đều ra tab thì giữ tab đầu, đóng tab sau. (Bọc while bên ngoài: mỗi lần gọi thôi n",
+      "require": "const { clickNewTab } = require('common/xlv1_actions');",
+      "where": "scripts/common/xlv1_actions.js:244",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_actions",
+      "name": "closeOtherTabs",
+      "call": "await closeOtherTabs(pageOrEl)",
+      "kind": "async",
+      "doc": "Đóng hết tab, chỉ giữ tab đầu tiên (index 0) rồi đưa nó lên trước -- dùng sau khi click mở tab mới. Nhận page hoặc locator; trả về tab đầu tiên. Dùng lại ensureSingleTab (mỗi tab có timeout riêng -- tab extension \"cứng đầu\" không làm treo script).",
+      "require": "const { closeOtherTabs } = require('common/xlv1_actions');",
+      "where": "scripts/common/xlv1_actions.js:269",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_actions",
+      "name": "dblClickEl",
+      "call": "await dblClickEl(el, timeout = 15000)",
+      "kind": "async",
+      "doc": "(chưa có chú thích trong code)",
+      "require": "const { dblClickEl } = require('common/xlv1_actions');",
+      "where": "scripts/common/xlv1_actions.js:131",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_actions",
+      "name": "rightClickEl",
+      "call": "await rightClickEl(el, timeout = 15000)",
+      "kind": "async",
+      "doc": "(chưa có chú thích trong code)",
+      "require": "const { rightClickEl } = require('common/xlv1_actions');",
+      "where": "scripts/common/xlv1_actions.js:139",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_actions",
+      "name": "checkEl",
+      "call": "await checkEl(el, on = true, timeout = 15000)",
+      "kind": "async",
+      "doc": "Tick / bỏ tick checkbox, radio, switch: đang đúng trạng thái rồi thì thôi, không thì clickEl (đi chuột thật). on=false: bỏ tick.",
+      "require": "const { checkEl } = require('common/xlv1_actions');",
+      "where": "scripts/common/xlv1_actions.js:147",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_actions",
+      "name": "whileGuard",
+      "call": "whileGuard(page, opts = {})",
+      "kind": "sync",
+      "doc": "Gác 1 vòng While ghi theo trường hợp (recorder sinh ra): const w = whileGuard(page, opts); while (await w.next()) { if (...) { ...; continue; } ...; await w.idle(500); } next(): đầu mỗi vòng -- hết `timeout` giây: chụp màn hình + log \"màn hình lạ\" rồi trả false (thoát While); quá `maxN` vòng: chụp + log + throw idle(ms): cuối vòng = không khớp trường hợp nào -> nghỉ ms. `miss` vòng LIỀN như vậy = màn hình lạ, chưa có trường hợp cho nó: chụp + log + throw (vòng nào khớp 1 trường hợp -- continue, không tới idle -- thì đếm lại từ 0). opts: { name, miss = 20 (0 = tắt), maxN = 0, timeout = 0 giây }",
+      "require": "const { whileGuard } = require('common/xlv1_actions');",
+      "where": "scripts/common/xlv1_actions.js:218",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_actions",
+      "name": "shotScreen",
+      "call": "await shotScreen(page, name = 'man-hinh')",
+      "kind": "async",
+      "doc": "Chụp khung nhìn của tab -> DATA_DIR/screenshot/man-hinh-la/<tên>-<profile>-<giờ>.png; trả đường dẫn (null nếu không chụp được, không throw)",
+      "require": "const { shotScreen } = require('common/xlv1_actions');",
+      "where": "scripts/common/xlv1_actions.js:201",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_changeProxy",
+      "name": "changeProxy",
+      "call": "await changeProxy(context, proxyInfo, log, opts = {})",
+      "kind": "async",
+      "doc": "context: BrowserContext của profile đang chạy. proxyInfo: do server.js truyền vào script (proxyServer, proxyUsername, proxyPassword, resetUrl, profileId, profileName). opts: { force, checkTimeoutMs = 20000, retryDelayMs = 40000, maxRotations } -> { ip, reused } khi xong; ném lỗi khi hết số lần xoay mà vẫn chưa có IP tốt.",
+      "require": "const { changeProxy } = require('common/xlv1_changeProxy');",
+      "where": "scripts/common/xlv1_changeProxy.js:398",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_changeProxy",
+      "name": "getProxyResetUrl",
+      "call": "getProxyResetUrl(proxyServer, proxyUsername, proxyPassword)",
+      "kind": "sync",
+      "doc": "(chưa có chú thích trong code)",
+      "require": "const { getProxyResetUrl } = require('common/xlv1_changeProxy');",
+      "where": "scripts/common/xlv1_changeProxy.js:36",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_changeProxy",
+      "name": "ensureNetwork",
+      "call": "await ensureNetwork(context, proxyInfo, log, opts = {})",
+      "kind": "async",
+      "doc": "Kiểm tra mạng ngay lúc này; chết -> xoay (bắt buộc) tới khi có IP tốt. -> true khi mạng tốt (ném lỗi nếu hết số lần xoay)",
+      "require": "const { ensureNetwork } = require('common/xlv1_changeProxy');",
+      "where": "scripts/common/xlv1_changeProxy.js:521",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_changeProxy",
+      "name": "installNetGuard",
+      "call": "installNetGuard(context, proxyInfo, log)",
+      "kind": "sync",
+      "doc": "(chưa có chú thích trong code)",
+      "require": "const { installNetGuard } = require('common/xlv1_changeProxy');",
+      "where": "scripts/common/xlv1_changeProxy.js:536",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_changeProxy",
+      "name": "endProxyUse",
+      "call": "endProxyUse(proxyInfo)",
+      "kind": "sync",
+      "doc": "Báo profile đã chạy xong -- lần chạy sau của profile này phải xoay lại (server.js gọi khi script kết thúc)",
+      "require": "const { endProxyUse } = require('common/xlv1_changeProxy');",
+      "where": "scripts/common/xlv1_changeProxy.js:514",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_changeProxy",
+      "name": "checkNetworkOnce",
+      "call": "await checkNetworkOnce(context, log, timeoutMs = 20000, opts = {})",
+      "kind": "async",
+      "doc": "Xác nhận mạng đã sống qua context (đúng proxy vừa đổi) -- và QUAN TRỌNG HƠN, xác nhận nó THỰC SỰ TỐT chứ không chỉ \"có phản hồi\". Bản đầu tiên chỉ vào https://example.org/ (vài trăm byte) -- quá nhẹ, mạng yếu vẫn tải xong dễ dàng, không phản ánh đúng \"có tốt hay không\". Bản thứ hai đổi sang tải 300KB từ endpoint đo tốc độ của Cloudflare rồi tính KB/s -- gặp đúng vấn đề NGƯỢC LẠI: nhiều proxy/ ISP xử lý traffic tới domain \"speedtest\" khác hẳn traffic bình thường (route riêng, giới hạn riêng), nên endpoint đó có thể báo \"kém\" dù duyệt web bình thường (đã tự tay thử tinhte.vn) vẫn mượt. Bản này: ",
+      "require": "const { checkNetworkOnce } = require('common/xlv1_changeProxy');",
+      "where": "scripts/common/xlv1_changeProxy.js:150",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_clickElementOnScreen",
+      "name": "clickElementOnScreen",
+      "call": "await clickElementOnScreen(page, log, deps, element)",
+      "kind": "async",
+      "doc": "js",
+      "require": "const { clickElementOnScreen } = require('common/xlv1_clickElementOnScreen');",
+      "where": "scripts/common/xlv1_clickElementOnScreen.js:2",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_ensureSingleTab",
+      "name": "ensureSingleTab",
+      "call": "await ensureSingleTab(context, log, keep)",
+      "kind": "async",
+      "doc": "(chưa có chú thích trong code)",
+      "require": "const { ensureSingleTab } = require('common/xlv1_ensureSingleTab');",
+      "where": "scripts/common/xlv1_ensureSingleTab.js:70",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_exportSnapshotToExcel",
+      "name": "exportSnapshotToExcel",
+      "call": "await exportSnapshotToExcel()",
+      "kind": "async",
+      "doc": "[đầu file] Chuyển TOÀN BỘ snapshot JSON hiện tại (data/excel-snapshot.json) thành 1 file .xlsx THẬT (data/excel-results.xlsx) -- mở trực tiếp bằng Excel được. KHÁC với đoạn tự sinh .xlsx bên trong writeExcelCell.js (chỉ chạy \"tiện thể\" mỗi lần ghi 1 ô) -- hàm này gọi ĐỘC LẬP, bất cứ lúc",
+      "require": "const { exportSnapshotToExcel } = require('common/xlv1_exportSnapshotToExcel');",
+      "where": "scripts/common/xlv1_exportSnapshotToExcel.js:43",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_exportSnapshotToExcel",
+      "name": "writeResultsXlsx",
+      "call": "writeResultsXlsx(rows)",
+      "kind": "sync",
+      "doc": "Ghi `rows` (snapshot: mỗi dòng là { A: ..., B: ..., M: ... }) ra excel-results.xlsx -- KHÔNG tự lấy khoá, nơi gọi phải đang giữ khoá. Đặt từng giá trị ĐÚNG cột theo chữ cái (cột M nằm ở cột M thật), dòng 1 là tiêu đề gốc của file import (thiếu thì dùng chữ cái cột). Trước đây dùng json_to_sheet: cột xếp theo THỨ TỰ GHI chứ không theo chữ cái -- ghi cột P (ngoài phạm vi file gốc) trước cột M thì giá trị P nằm ở cột M thật, M bị đẩy sang N; và dòng tiêu đề chỉ còn A, B, C...",
+      "require": "const { writeResultsXlsx } = require('common/xlv1_exportSnapshotToExcel');",
+      "where": "scripts/common/xlv1_exportSnapshotToExcel.js:25",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_getDeviceInfo",
+      "name": "getDeviceInfo",
+      "call": "await getDeviceInfo(page, log)",
+      "kind": "async",
+      "doc": "[đầu file] Lấy IP public + User-Agent ĐANG THỰC SỰ ĐI RA của profile đang chạy -- dùng page.request (giống hệt xlv1_getXStatus.js), nên đi ĐÚNG qua proxy/context của profile đó. KHÔNG dùng module https trần của Node -- làm vậy sẽ đi thẳng từ máy host, bỏ qua proxy của profile, cho ra",
+      "require": "const { getDeviceInfo } = require('common/xlv1_getDeviceInfo');",
+      "where": "scripts/common/xlv1_getDeviceInfo.js:17",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_humanInput",
+      "name": "persona",
+      "call": "persona(page)",
+      "kind": "sync",
+      "doc": "(chưa có chú thích trong code)",
+      "require": "const { persona } = require('common/xlv1_humanInput');",
+      "where": "scripts/common/xlv1_humanInput.js:33",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_humanInput",
+      "name": "humanWheel",
+      "call": "await humanWheel(page, delta)",
+      "kind": "async",
+      "doc": "con lăn Lăn khoảng `delta` px (âm = lên) bằng các nấc 100 thật. Nhiều nấc thì chia thành vài lượt, nghỉ giữa các lượt như người thật.",
+      "require": "const { humanWheel } = require('common/xlv1_humanInput');",
+      "where": "scripts/common/xlv1_humanInput.js:68",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_humanInput",
+      "name": "humanMove",
+      "call": "await humanMove(page, from, x, y, targetSize = 40, onPoint = null)",
+      "kind": "async",
+      "doc": "di chuột Đi từ vị trí hiện tại tới (x, y). targetSize = cỡ đích (px) cho Fitts -- đích nhỏ / xa thì đi lâu hơn.",
+      "require": "const { humanMove } = require('common/xlv1_humanInput');",
+      "where": "scripts/common/xlv1_humanInput.js:87",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_humanInput",
+      "name": "clickPoint",
+      "call": "clickPoint(box)",
+      "kind": "sync",
+      "doc": "Điểm nhấn lệch tâm theo cỡ nút (trung vị ~9px với nút 18-60px), luôn nằm trong HÌNH ELIP nội tiếp nút (trong 80% bán kính) -- nút like / retweet / reply của X là hình tròn, góc khung chữ nhật bao quanh nằm ngoài nút.",
+      "require": "const { clickPoint } = require('common/xlv1_humanInput');",
+      "where": "scripts/common/xlv1_humanInput.js:129",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_humanInput",
+      "name": "humanPressMouse",
+      "call": "await humanPressMouse(page)",
+      "kind": "async",
+      "doc": "(chưa có chú thích trong code)",
+      "require": "const { humanPressMouse } = require('common/xlv1_humanInput');",
+      "where": "scripts/common/xlv1_humanInput.js:139",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_humanInput",
+      "name": "humanType",
+      "call": "await humanType(page, text, opts = {})",
+      "kind": "async",
+      "doc": "Gõ `text` vào phần tử đang focus. opts.typos: cho phép gõ sai rồi xoá (mặc định CHỈ với văn bản tự nhiên -- có chữ + dấu cách, dài > 15 ký tự; KHÔNG với mật khẩu / username / mã 2FA, vì ô OTP có thể tự submit khi đủ 6 số).",
+      "require": "const { humanType } = require('common/xlv1_humanInput');",
+      "where": "scripts/common/xlv1_humanInput.js:168",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_markProfileForRecreate",
+      "name": "markProfileForRecreate",
+      "call": "await markProfileForRecreate(profileId, profileName, excelRow, log)",
+      "kind": "async",
+      "doc": "[đầu file] Đánh dấu 1 profile \"cần xoá và tạo lại (cùng tên)\" NGAY SAU KHI nó đóng -- KHÔNG xoá ngay tại đây, vì script đang chạy CHÍNH BÊN TRONG profile đó (xoá thư mục dữ liệu trong khi Chrome của chính nó đang mở sẽ hỏng/crash ngay lập tức). Việc xoá+tạo lại thật sự do",
+      "require": "const { markProfileForRecreate } = require('common/xlv1_markProfileForRecreate');",
+      "where": "scripts/common/xlv1_markProfileForRecreate.js:22",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_readExcelCell",
+      "name": "readExcelCell",
+      "call": "readExcelCell(excelRowNumber, columnLetter)",
+      "kind": "sync",
+      "doc": "[đầu file] Đọc giá trị tại ĐÚNG 1 ô (dòng + cột) từ snapshot Excel đã import (data/excel-snapshot.json -- xem dataPaths.js, POST /api/excel-snapshot trong server.js). Dùng chung cho mọi script cần đọc dữ liệu ở 1 dòng KHÁC với dòng đang chạy -- VD xlv3_follow_friends.js đọc username ở",
+      "require": "const { readExcelCell } = require('common/xlv1_readExcelCell');",
+      "where": "scripts/common/xlv1_readExcelCell.js:23",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv1_scrollToElement",
+      "name": "scrollToElement",
+      "call": "await scrollToElement(page, log, deps, locator, label = 'phần tử', maxSteps = 40)",
+      "kind": "async",
+      "doc": "[đầu file] Lướt TỚI 1 phần tử ĐÃ CÓ trong DOM bằng con lăn chuột (nhiều lượt cuộn có quán tính, dừng nghỉ giữa các lượt) cho tới khi nó nằm quanh giữa màn hình -- thay cho scrollIntoViewIfNeeded() (nhảy tức thời tới đích, không có sự kiện wheel nào, không giống người). Mỗi lượt đo lại vị trí phần tử (timeline X ảo hoá + bài mới chèn vào có thể làm phần tử dịch chuyển trong lúc lướt). Trả về true nếu phần tử ",
+      "require": "const { scrollToElement } = require('common/xlv1_scrollToElement');",
+      "where": "scripts/common/xlv1_scrollToElement.js:23",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "common/xlv2_attachFile",
+      "name": "xlv2_attachFile",
+      "call": "await xlv2_attachFile(page, log, input_image_element, filePath, opts = {})",
+      "kind": "async",
+      "doc": "[đầu file] Đính 1 file (VD ảnh chụp từ xlv2_getScreenShot) vào ô comment/reply/đăng bài của X MÀ KHÔNG dùng clipboard của hệ điều hành và KHÔNG mở cửa sổ chọn file thật -- nên 4 profile chạy cùng lúc không thể dán nhầm ảnh của nhau. `input_image_element` (BẠN ĐIỀN SAU -- Locator hoặc chuỗi selector/xpath)",
+      "require": "const { xlv2_attachFile } = require('common/xlv2_attachFile');",
+      "where": "scripts/common/xlv2_attachFile.js:36",
+      "level": "cấp 2 -- ghép vài thao tác"
+    },
+    {
+      "module": "common/xlv2_getScreenShot",
+      "name": "xlv2_getScreenShot",
+      "call": "await xlv2_getScreenShot(page, log, elements, excelRow, opts = {})",
+      "kind": "async",
+      "doc": "[đầu file] Chụp ảnh đúng VÙNG BAO QUANH 2-3 element (hộp nhỏ nhất ôm trọn tất cả + lề) trên `page` CỦA PROFILE ĐANG CHẠY -- dùng chính page đó, không mở trình duyệt nào khác -- rồi lưu thành .png vào thư mục cấu hình ở trang editor (ô \"Chụp màn hình\", lưu ở DATA_DIR/screenshot-settings.json, đọc",
+      "require": "const { xlv2_getScreenShot } = require('common/xlv2_getScreenShot');",
+      "where": "scripts/common/xlv2_getScreenShot.js:39",
+      "level": "cấp 2 -- ghép vài thao tác"
+    },
+    {
+      "module": "xlv/xlv1_findTweetInTimeline",
+      "name": "findTweetInTimeline",
+      "call": "await findTweetInTimeline(page, log, deps, targetLocator,username, label, maxScrollAttempts = 25)",
+      "kind": "async",
+      "doc": "Thứ tự giống người thật: 1) Bài ĐÃ CÓ trên trang đang xem (VD đang lướt Home thấy bài) -> lướt tới bằng con lăn luôn, không vào profile tìm làm gì. 2) Không có -> vào profile @username (gotoProfile tự chọn: 88% click link @username có sẵn trên trang, 12% search), rồi cuộn dần xuống tìm; thấy bài trong DOM thì lướt tới cho nằm giữa màn hình. 3) Bài quá cũ / đã cuộn qua mà không thấy (VD bài là reply, không hiện ở tab Posts) -> mở thẳng link bài (như người có sẵn link bấm vào), không cuộn mù hết 25 lần -- trước đây bài cũ vài ngày trên profile đăng nhiều là cuộn tới hết giờ script. Ước lượng xa/",
+      "require": "const { findTweetInTimeline } = require('xlv/xlv1_findTweetInTimeline');",
+      "where": "scripts/xlv/xlv1_findTweetInTimeline.js:30",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "xlv/xlv1_findTweetInTimeline",
+      "name": "targetTweetLocator",
+      "call": "targetTweetLocator(page, username, statusId)",
+      "kind": "sync",
+      "doc": "Locator ĐÚNG bài viết @username/status/statusId -- dùng chung cho like/retweet/reply/seeTweet. Trước đây dùng contains(@href,\"/user/status/id\")/ancestor::tweet -> bắt nhầm cả bài QUOTE bài đích (thẻ quote bên trong có link tới bài đích) và link /photo/1, /analytics... -- tìm trên Home trước thì rất dễ like/RT nhầm bài của người quote. Giờ chỉ nhận bài có LINK THỜI GIAN của chính nó (<a> chứa <time>) trỏ ĐÚNG /username/status/id, link đó KHÔNG nằm trong thẻ quote (div[role=link] bên trong bài), so username không phân biệt hoa/thường (postUrl có thể gõ khác kiểu chữ với X).",
+      "require": "const { targetTweetLocator } = require('xlv/xlv1_findTweetInTimeline');",
+      "where": "scripts/xlv/xlv1_findTweetInTimeline.js:93",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "xlv/xlv1_getXStatus",
+      "name": "getXStatus",
+      "call": "await getXStatus(username, proxyInfo, log)",
+      "kind": "async",
+      "doc": "[đầu file] Check 1 username X (Twitter) có bị suspend hay không. ĐỔI LẦN 3: \"gọi API ngầm\" (dù bằng page.request hay bằng request context riêng) bị đánh giá là không khả thi. Giờ mở hẳn 1 CỬA SỔ ẨN DANH THẬT -- browser MỚI HOÀN TOÀN (chromium.launch(), KHÔNG phải",
+      "require": "const { getXStatus } = require('xlv/xlv1_getXStatus');",
+      "where": "scripts/xlv/xlv1_getXStatus.js:92",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "xlv/xlv1_getXStatus",
+      "name": "detectXStatusOnPage",
+      "call": "await detectXStatusOnPage(page, timeoutMs = 20000, httpStatus = null)",
+      "kind": "async",
+      "doc": "Chờ trang hồ sơ hiện ra 1 dấu hiệu CHẮC CHẮN rồi mới kết luận (X là app React -- nội dung render SAU sự kiện 'load'). Dò theo CHỮ hiển thị: khi chưa đăng nhập, X trả trang KHÔNG có data-testid nào (đã kiểm tra trên X thật 10/2026): suspend -> \"Account suspended\" bình thường -> dòng \"Joined <Tháng> <Năm>\" (VD \"Joined April 2009\"), hoặc phần tử data-testid=\"UserProfileHeader_Items\" khi X trả trang có data-testid (tuỳ trình duyệt / proxy) -- trang suspend / không tồn tại không có 2 thứ này không tồn tại -> HTTP 404, chữ \"Hmm...this page doesn’t exist.\" (bản cũ: \"This account doesn’t exist\") Thấy ",
+      "require": "const { detectXStatusOnPage } = require('xlv/xlv1_getXStatus');",
+      "where": "scripts/xlv/xlv1_getXStatus.js:73",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "xlv/xlv1_homeBrowseCounter",
+      "name": "getTasksDone",
+      "call": "getTasksDone(username)",
+      "kind": "sync",
+      "doc": "(chưa có chú thích trong code)",
+      "require": "const { getTasksDone } = require('xlv/xlv1_homeBrowseCounter');",
+      "where": "scripts/xlv/xlv1_homeBrowseCounter.js:46",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "xlv/xlv1_homeBrowseCounter",
+      "name": "markTaskDone",
+      "call": "markTaskDone(username, taskName)",
+      "kind": "sync",
+      "doc": "(chưa có chú thích trong code)",
+      "require": "const { markTaskDone } = require('xlv/xlv1_homeBrowseCounter');",
+      "where": "scripts/xlv/xlv1_homeBrowseCounter.js:48",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "xlv/xlv1_homeBrowseCounter",
+      "name": "summarizeAllTasks",
+      "call": "summarizeAllTasks()",
+      "kind": "sync",
+      "doc": "Thống kê cho nút \"Reset Done Task\": số tài khoản đang có đánh dấu + tổng số task đã xong.",
+      "require": "const { summarizeAllTasks } = require('xlv/xlv1_homeBrowseCounter');",
+      "where": "scripts/xlv/xlv1_homeBrowseCounter.js:54",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "xlv/xlv1_homeBrowseCounter",
+      "name": "resetAllTasks",
+      "call": "resetAllTasks()",
+      "kind": "sync",
+      "doc": "Xoá đánh dấu của TẤT CẢ tài khoản -- lần chạy sau mọi task đều được coi là chưa làm.",
+      "require": "const { resetAllTasks } = require('xlv/xlv1_homeBrowseCounter');",
+      "where": "scripts/xlv/xlv1_homeBrowseCounter.js:65",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "xlv/xlv1_homeBrowseCounter",
+      "name": "taskStateAll",
+      "call": "taskStateAll(taskNames, usernames = [])",
+      "kind": "sync",
+      "doc": "Nút \"Update Task State\": gộp danh sách task HIỆN TẠI trong code (taskNames) với đánh dấu đã lưu của từng tài khoản -> mỗi tài khoản đã xong gì / còn thiếu gì. Task mới thêm vào code tự hiện ở \"còn thiếu\"; task đã xong nhưng không còn trong code thì nằm ở \"removed\". usernames: danh sách tài khoản (VD cột D của Excel) -- tài khoản chưa chạy lần nào (chưa có file) thì thiếu cả bộ.",
+      "require": "const { taskStateAll } = require('xlv/xlv1_homeBrowseCounter');",
+      "where": "scripts/xlv/xlv1_homeBrowseCounter.js:74",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "xlv/xlv1_homeBrowseCounter",
+      "name": "HOME_BROWSE_DIR",
+      "call": "HOME_BROWSE_DIR(DATA_DIR, 'home-browse')",
+      "kind": "sync",
+      "doc": "(chưa có chú thích trong code)",
+      "require": "const { HOME_BROWSE_DIR } = require('xlv/xlv1_homeBrowseCounter');",
+      "where": "scripts/xlv/xlv1_homeBrowseCounter.js:24",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "xlv/xlv1_safeClickPoint",
+      "name": "pickSafeClickPoint",
+      "call": "await pickSafeClickPoint(tweetTextLocator)",
+      "kind": "async",
+      "doc": "Chọn 1 điểm click NGẪU NHIÊN bên trong tweetText nhưng KHÔNG rơi vào vùng của bất kỳ phần tử nào có href lồng bên trong (mention/hashtag/ link). Trả về null nếu thử nhiều lần vẫn không tìm được điểm an toàn (hiếm -- gần như toàn bộ text đều là link).",
+      "require": "const { pickSafeClickPoint } = require('xlv/xlv1_safeClickPoint');",
+      "where": "scripts/xlv/xlv1_safeClickPoint.js:33",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "xlv/xlv2_checkFollowers",
+      "name": "xlv2_checkFollowers",
+      "call": "await xlv2_checkFollowers(page, log, deps, excelRow)",
+      "kind": "async",
+      "doc": "[đầu file] Đọc số Followers của profile đang đăng nhập. Luồng: 1) Click AppTabBar_Profile_Link (human click = clickVisibly có sẵn trong deps) -> đợi 1-3 giây. 2) Đợi link Followers hiện ra. NEO vào CHỮ \"Followers\" (hoặc \"Follower\" khi chỉ có 1 người), KHÔNG dựa vào",
+      "require": "const { xlv2_checkFollowers } = require('xlv/xlv2_checkFollowers');",
+      "where": "scripts/xlv/xlv2_checkFollowers.js:38",
+      "level": "cấp 2 -- ghép vài thao tác"
+    },
+    {
+      "module": "xlv/xlv2_checkFollowers",
+      "name": "parseFollowerCount",
+      "call": "parseFollowerCount(text)",
+      "kind": "sync",
+      "doc": "\"103 Followers\" | \"1 Follower\" | \"1,234 Followers\" | \"1.2K Followers\" | \"2M Followers\" -> số nguyên (hoặc null nếu không khớp).",
+      "require": "const { parseFollowerCount } = require('xlv/xlv2_checkFollowers');",
+      "where": "scripts/xlv/xlv2_checkFollowers.js:23",
+      "level": "cấp 2 -- ghép vài thao tác"
+    },
+    {
+      "module": "xlv/xlv2_gotoProfile",
+      "name": "gotoProfile",
+      "call": "await gotoProfile(page, log, deps, username)",
+      "kind": "async",
+      "doc": "(chưa có chú thích trong code)",
+      "require": "const { gotoProfile } = require('xlv/xlv2_gotoProfile');",
+      "where": "scripts/xlv/xlv2_gotoProfile.js:29",
+      "level": "cấp 2 -- ghép vài thao tác"
+    },
+    {
+      "module": "xlv/xlv2_openTweetAndCheck",
+      "name": "openTweetDetail",
+      "call": "await openTweetDetail(page, log, deps, tweetTextLocator, expectedStatusHref)",
+      "kind": "async",
+      "doc": "[đầu file] Dùng khi ĐÃ BIẾT TRƯỚC bài đích cụ thể (VD: newFile_02.js) -- expectedStatusHref BẮT BUỘC (VD: \"/Toobit_official/status/2091867062373360109\"). KHÔNG dùng được cho interactXHome.js vì nó mở bài NGẪU NHIÊN, không có href cụ thể nào để so khớp -- interactXHome.js dùng thẳng",
+      "require": "const { openTweetDetail } = require('xlv/xlv2_openTweetAndCheck');",
+      "where": "scripts/xlv/xlv2_openTweetAndCheck.js:29",
+      "level": "cấp 2 -- ghép vài thao tác"
+    },
+    {
+      "module": "xlv/xlv2_openTweetDetail",
+      "name": "openTweetDetail",
+      "call": "await openTweetDetail(page, log, deps, tweetTextLocator,username, expectedStatusHref)",
+      "kind": "async",
+      "doc": "[đầu file] Dùng khi ĐÃ BIẾT TRƯỚC bài đích cụ thể (VD: newFile_02.js) -- expectedStatusHref BẮT BUỘC (VD: \"/Toobit_official/status/2091867062373360109\"). KHÔNG dùng được cho interactXHome.js vì nó mở bài NGẪU NHIÊN, không có href cụ thể nào để so khớp -- interactXHome.js dùng thẳng",
+      "require": "const { openTweetDetail } = require('xlv/xlv2_openTweetDetail');",
+      "where": "scripts/xlv/xlv2_openTweetDetail.js:30",
+      "level": "cấp 2 -- ghép vài thao tác"
+    },
+    {
+      "module": "xlv/xlv2_seeTweetInTimeline",
+      "name": "xlv2_seeTweetInTimeline",
+      "call": "await xlv2_seeTweetInTimeline(page, log, deps, postUrl, maxInlineAttempts, maxIterations, randomInteractTweetMethod)",
+      "kind": "async",
+      "doc": "(chưa có chú thích trong code)",
+      "require": "const { xlv2_seeTweetInTimeline } = require('xlv/xlv2_seeTweetInTimeline');",
+      "where": "scripts/xlv/xlv2_seeTweetInTimeline.js:1",
+      "level": "cấp 2 -- ghép vài thao tác"
+    },
+    {
+      "module": "xlv/xlv3_follow_friends",
+      "name": "xlv3_follow_friends",
+      "call": "await xlv3_follow_friends(page, log, deps, targetUsername)",
+      "kind": "async",
+      "doc": "[đầu file] ⭐ ĐÂY LÀ BẢN XỊN NHẤT cho việc \"follow 1 tài khoản\" -- xlv3_follow_someone.js là bản cũ đã ngưng dùng (còn username hard-code, không xử lý suspended), không cần đụng tới nữa. ⭐ Follow 1 username CỤ THỂ (nhận thẳng qua tham số) -- KHÔNG còn tự",
+      "require": "const { xlv3_follow_friends } = require('xlv/xlv3_follow_friends');",
+      "where": "scripts/xlv/xlv3_follow_friends.js:38",
+      "level": "cấp 3 -- nghiệp vụ trọn gói"
+    },
+    {
+      "module": "xlv/xlv3_Interactx",
+      "name": "interactX",
+      "call": "await interactX(page, context, log, require, input,soFollower)",
+      "kind": "async",
+      "doc": "[đầu file] Bước \"interact\" chạy SAU khi loginX.js xác nhận tài khoản ở trạng thái Done_X (main.js là nơi quyết định có gọi file này hay không, dựa vào status loginX.js trả về). Hiện tại chỉ gọi browseHomeVaried() (lướt Home với hành vi đa dạng) --",
+      "require": "const { interactX } = require('xlv/xlv3_Interactx');",
+      "where": "scripts/xlv/xlv3_Interactx.js:24",
+      "level": "cấp 3 -- nghiệp vụ trọn gói"
+    },
+    {
+      "module": "xlv/xlv3_interactXHome",
+      "name": "browseHomeVaried",
+      "call": "await browseHomeVaried(page, log, deps = {}, options = {})",
+      "kind": "async",
+      "doc": "Hàm chính. Tổng thời lượng phiên random 20s-60s MỖI LẦN GỌI. Roll 1 \"tâm trạng phiên\" duy nhất, chọn ngẫu nhiên 1 tập con các \"chuyến đi\" (phân phối lệch cho SỐ LƯỢNG, trọng số cho LOẠI, thứ tự xáo ngẫu nhiên riêng), rải chúng vào các mốc thời gian ngẫu nhiên trong suốt phiên, xen giữa hành vi nền (đọc + cuộn / ghé Following) diễn ra liên tục. Có watchdog tự hồi phục nếu lỗi liên tiếp quá nhiều lần. options.tasks: mảng HÀM BẤT KỲ dạng async (page) => {...} (follow/post/reply/retweet... -- file này không cần biết hàm làm gì). Mỗi hàm được CHÈN VÀO GIỮA phiên lướt ở 1 thời điểm ngẫu nhiên, thứ t",
+      "require": "const { browseHomeVaried } = require('xlv/xlv3_interactXHome');",
+      "where": "scripts/xlv/xlv3_interactXHome.js:1134",
+      "level": "cấp 3 -- nghiệp vụ trọn gói"
+    },
+    {
+      "module": "xlv/xlv3_interactXHome",
+      "name": "ambientMouseMove",
+      "call": "await ambientMouseMove(page, moveMouseVisibly)",
+      "kind": "async",
+      "doc": "Gộp ambientPoint() + gọi moveMouseVisibly() thành 1 bước cho gọn ở các nơi gọi.",
+      "require": "const { ambientMouseMove } = require('xlv/xlv3_interactXHome');",
+      "where": "scripts/xlv/xlv3_interactXHome.js:440",
+      "level": "cấp 3 -- nghiệp vụ trọn gói"
+    },
+    {
+      "module": "xlv/xlv3_interactXHome",
+      "name": "momentumScroll",
+      "call": "await momentumScroll(page, totalDelta)",
+      "kind": "async",
+      "doc": "Cuộn có \"quán tính\" -- chia 1 lượt cuộn thành 3-5 tick nhỏ giảm dần (tick đầu mạnh nhất, nhẹ dần) thay vì 1 cú wheel( ) delta lớn duy nhất, giống cảm giác cuộn chuột/trackpad thật có đà, chậm dần chứ không dừng đột ngột.",
+      "require": "const { momentumScroll } = require('xlv/xlv3_interactXHome');",
+      "where": "scripts/xlv/xlv3_interactXHome.js:507",
+      "level": "cấp 3 -- nghiệp vụ trọn gói"
+    },
+    {
+      "module": "xlv/xlv3_interactXHome_Update",
+      "name": "browseHomeVaried",
+      "call": "await browseHomeVaried(page, log, deps = {}, options = {})",
+      "kind": "async",
+      "doc": "Hàm chính. Tổng thời lượng phiên random 20s-60s MỖI LẦN GỌI. Roll 1 \"tâm trạng phiên\" duy nhất, chọn ngẫu nhiên 1 tập con các \"chuyến đi\" (phân phối lệch cho SỐ LƯỢNG, trọng số cho LOẠI, thứ tự xáo ngẫu nhiên riêng), rải chúng vào các mốc thời gian ngẫu nhiên trong suốt phiên, xen giữa hành vi nền (đọc + cuộn / ghé Following) diễn ra liên tục. Có watchdog tự hồi phục nếu lỗi liên tiếp quá nhiều lần. options.tasks: mảng HÀM BẤT KỲ dạng async (page) => {...} (follow/post/reply/retweet... -- file này không cần biết hàm làm gì). Mỗi hàm được CHÈN VÀO GIỮA phiên lướt ở 1 thời điểm ngẫu nhiên, thứ t",
+      "require": "const { browseHomeVaried } = require('xlv/xlv3_interactXHome_Update');",
+      "where": "scripts/xlv/xlv3_interactXHome_Update.js:1648",
+      "level": "cấp 3 -- nghiệp vụ trọn gói"
+    },
+    {
+      "module": "xlv/xlv3_interactXHome_Update",
+      "name": "ambientMouseMove",
+      "call": "await ambientMouseMove(page, moveMouseVisibly)",
+      "kind": "async",
+      "doc": "\"Tay rảnh\" giữa các lượt cuộn (sửa 27/11/2026). Người thật lướt X: phần lớn thời gian tay để YÊN trên chuột chỉ lăn; thỉnh thoảng xê dịch nhẹ; thỉnh thoảng dời con trỏ ra khe trống cạnh cột bài cho khỏi che chữ rồi để yên ở đó vài nhịp; vừa bấm menu / nút ở xa thì đưa tay về giữa nội dung. Trước đây mỗi lần gọi là bay tới 1 điểm ngẫu nhiên bất kỳ trên màn hình (3-5s, có khi sang tận cột trend), rồi chỉ lăn ~80ms. Ngẫu nhiên nhiều lớp: tỉ lệ để yên / dời ra mép + phía hay dời theo thói quen của profile, lệch theo từng lần chạy (persona() trong xlv1_humanInput); từng lần xê dịch rút thăm riêng; ",
+      "require": "const { ambientMouseMove } = require('xlv/xlv3_interactXHome_Update');",
+      "where": "scripts/xlv/xlv3_interactXHome_Update.js:504",
+      "level": "cấp 3 -- nghiệp vụ trọn gói"
+    },
+    {
+      "module": "xlv/xlv3_interactXHome_Update",
+      "name": "momentumScroll",
+      "call": "await momentumScroll(page, totalDelta)",
+      "kind": "async",
+      "doc": "Cuộn có \"quán tính\" -- chia 1 lượt cuộn thành 3-5 tick nhỏ giảm dần (tick đầu mạnh nhất, nhẹ dần) thay vì 1 cú wheel( ) delta lớn duy nhất, giống cảm giác cuộn chuột/trackpad thật có đà, chậm dần chứ không dừng đột ngột.",
+      "require": "const { momentumScroll } = require('xlv/xlv3_interactXHome_Update');",
+      "where": "scripts/xlv/xlv3_interactXHome_Update.js:605",
+      "level": "cấp 3 -- nghiệp vụ trọn gói"
+    },
+    {
+      "module": "xlv/xlv3_like_tweet",
+      "name": "xlv3_like_tweet",
+      "call": "await xlv3_like_tweet(page, log, deps, postUrl, maxInlineAttempts, maxIterations)",
+      "kind": "async",
+      "doc": "[đầu file] TODO: mô tả hành vi thật ở đây. KHÔNG được main.js gọi trực tiếp -- cùng quy ước với newFile_01.js: được 1 file khác (VD: interactX.js) require() và gọi, nhận `deps` (helpers, đã require sẵn) và `row` (đã JSON.parse(input) sẵn) từ",
+      "require": "const { xlv3_like_tweet } = require('xlv/xlv3_like_tweet');",
+      "where": "scripts/xlv/xlv3_like_tweet.js:29",
+      "level": "cấp 3 -- nghiệp vụ trọn gói"
+    },
+    {
+      "module": "xlv/xlv3_loginByCookie",
+      "name": "loginByCookie",
+      "call": "await loginByCookie(page, context, log, require, input)",
+      "kind": "async",
+      "doc": "Tự đọc input/cột J -- KHÔNG cần nơi gọi (main.js) tự parse row hay tự try/catch gì cả, y hệt cách loginToX() tự lo phần đó cho chính nó.",
+      "require": "const { loginByCookie } = require('xlv/xlv3_loginByCookie');",
+      "where": "scripts/xlv/xlv3_loginByCookie.js:142",
+      "level": "cấp 3 -- nghiệp vụ trọn gói"
+    },
+    {
+      "module": "xlv/xlv3_loginByCookie",
+      "name": "parseCookies",
+      "call": "parseCookies(raw)",
+      "kind": "sync",
+      "doc": "[đầu file] Thay thế extension \"Radius X Cookie Login\" -- cùng logic parse chuỗi cookie/MMO y hệt file popup.js gốc, nhưng set cookie thẳng qua API NATIVE của Playwright (context.addCookies()) thay vì qua chrome.cookies.set() bên trong 1 extension. Không cần cài extension",
+      "require": "const { parseCookies } = require('xlv/xlv3_loginByCookie');",
+      "where": "scripts/xlv/xlv3_loginByCookie.js:51",
+      "level": "cấp 3 -- nghiệp vụ trọn gói"
+    },
+    {
+      "module": "xlv/xlv3_loginX",
+      "name": "loginToX",
+      "call": "await loginToX(page, context, log, require, input)",
+      "kind": "async",
+      "doc": "[đầu file] Login vào X (Twitter) bằng username/password/2FA lấy từ Excel (cột D/E/F). KHÔNG tự check suspended nữa -- main.js lo việc đó TRƯỚC khi gọi vào file này (qua getXStatus() bằng page.request), nên ở đây chỉ còn mỗi việc login.",
+      "require": "const { loginToX } = require('xlv/xlv3_loginX');",
+      "where": "scripts/xlv/xlv3_loginX.js:22",
+      "level": "cấp 3 -- nghiệp vụ trọn gói"
+    },
+    {
+      "module": "xlv/xlv3_postTweet",
+      "name": "xlv3_postTweet",
+      "call": "await xlv3_postTweet(page, log, deps, tweetContent)",
+      "kind": "async",
+      "doc": "[đầu file] Đăng 1 tweet mới với nội dung tweetContent (nơi gọi tự lấy rồi truyền vào). Luồng: 1) Click nút SideNav_NewTweet_Button (human click = clickVisibly có sẵn trong deps). 2) Đợi ô soạn tweet (tweetTextarea_0 nằm cùng khối với tweetButton) hiện ra.",
+      "require": "const { xlv3_postTweet } = require('xlv/xlv3_postTweet');",
+      "where": "scripts/xlv/xlv3_postTweet.js:19",
+      "level": "cấp 3 -- nghiệp vụ trọn gói"
+    },
+    {
+      "module": "xlv/xlv3_reply_tweet",
+      "name": "xlv3_reply_tweet",
+      "call": "await xlv3_reply_tweet(page, log, deps, postUrl, maxInlineAttempts, maxIterations,content,input)",
+      "kind": "async",
+      "doc": "[đầu file] TODO: mô tả hành vi thật ở đây. KHÔNG được main.js gọi trực tiếp -- cùng quy ước với newFile_01.js: được 1 file khác (VD: interactX.js) require() và gọi, nhận `deps` (helpers, đã require sẵn) và `row` (đã JSON.parse(input) sẵn) từ",
+      "require": "const { xlv3_reply_tweet } = require('xlv/xlv3_reply_tweet');",
+      "where": "scripts/xlv/xlv3_reply_tweet.js:29",
+      "level": "cấp 3 -- nghiệp vụ trọn gói"
+    },
+    {
+      "module": "xlv/xlv3_retweet_targettw",
+      "name": "xlv3_retweet_targettw",
+      "call": "await xlv3_retweet_targettw(page, log, deps, postUrl, maxInlineAttempts, maxIterations)",
+      "kind": "async",
+      "doc": "[đầu file] TODO: mô tả hành vi thật ở đây. KHÔNG được main.js gọi trực tiếp -- cùng quy ước với newFile_01.js: được 1 file khác (VD: interactX.js) require() và gọi, nhận `deps` (helpers, đã require sẵn) và `row` (đã JSON.parse(input) sẵn) từ",
+      "require": "const { xlv3_retweet_targettw } = require('xlv/xlv3_retweet_targettw');",
+      "where": "scripts/xlv/xlv3_retweet_targettw.js:29",
+      "level": "cấp 3 -- nghiệp vụ trọn gói"
+    },
+    {
+      "module": "telv/telv1_loginWeb",
+      "name": "loginTelegramWeb",
+      "call": "await loginTelegramWeb(page, context, log, require, portableProfile, opts = {})",
+      "kind": "async",
+      "doc": "Web",
+      "require": "const { loginTelegramWeb } = require('telv/telv1_loginWeb');",
+      "where": "scripts/telv/telv1_loginWeb.js:82",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "telv/telv1_loginWeb",
+      "name": "runPortable",
+      "call": "runPortable(action, portableProfile, portableRoot)",
+      "kind": "sync",
+      "doc": "[đầu file] Đăng nhập Telegram Web (web.telegram.org/a -- Telegram Web A) trong profile Brave đang chạy, LẤY TỪ account đang đăng nhập ở Telegram Portable: 0. Portable + web đều chuyển giao diện tối (Night Mode). 1. Mở web -- đã đăng nhập ĐÚNG account (số ở Settings của web = số Portable) thì thôi; đăng nhập account KHÁC thì Log Out rồi làm tiếp. 2. Đọc SỐ ĐIỆN THOẠI của account ngay trong app Portable (menu ",
+      "require": "const { runPortable } = require('telv/telv1_loginWeb');",
+      "where": "scripts/telv/telv1_loginWeb.js:61",
+      "level": "cấp 1 -- thao tác cơ bản"
+    },
+    {
+      "module": "telv/telv_bridge",
+      "name": "startBridge",
+      "call": "startBridge(port, getUpstream, log, auth = null)",
+      "kind": "sync",
+      "doc": "(chưa có chú thích trong code)",
+      "require": "const { startBridge } = require('telv/telv_bridge');",
+      "where": "scripts/telv/telv_bridge.js:129",
+      "level": "tiện ích"
+    },
+    {
+      "module": "telv/telv_bridge",
+      "name": "stopBridge",
+      "call": "stopBridge(port)",
+      "kind": "sync",
+      "doc": "(chưa có chú thích trong code)",
+      "require": "const { stopBridge } = require('telv/telv_bridge');",
+      "where": "scripts/telv/telv_bridge.js:149",
+      "level": "tiện ích"
+    },
+    {
+      "module": "telv/telv_bridge",
+      "name": "bridgePortFor",
+      "call": "bridgePortFor(folderName, basePort = 47100)",
+      "kind": "sync",
+      "doc": "Cổng cố định theo tên folder: folder số N -> basePort + N ; tên khác -> basePort + 1000 + (băm tên % 1000)",
+      "require": "const { bridgePortFor } = require('telv/telv_bridge');",
+      "where": "scripts/telv/telv_bridge.js:29",
+      "level": "tiện ích"
+    },
+    {
+      "module": "telv/telv_bridge",
+      "name": "httpConnect",
+      "call": "httpConnect(up, host, port, timeoutMs = 20000)",
+      "kind": "sync",
+      "doc": "Mở đường hầm CONNECT host:port qua proxy HTTP -> socket đã thông (cùng phần dữ liệu thừa đọc lố sau header)",
+      "require": "const { httpConnect } = require('telv/telv_bridge');",
+      "where": "scripts/telv/telv_bridge.js:38",
+      "level": "tiện ích"
+    },
+    {
+      "module": "telv/telv_bridge",
+      "name": "bridgeHealth",
+      "call": "bridgeHealth(port)",
+      "kind": "sync",
+      "doc": "Tình trạng proxy phía sau của cầu nối ở cổng port -> { streak, lastErr, warned, okAt } | null (chưa mở cầu)",
+      "require": "const { bridgeHealth } = require('telv/telv_bridge');",
+      "where": "scripts/telv/telv_bridge.js:155",
+      "level": "tiện ích"
+    },
+    {
+      "module": "telv/telv_checkIp",
+      "name": "checkIp",
+      "call": "await checkIp(px, { timeoutMs = 20000 } = {})",
+      "kind": "async",
+      "doc": "[đầu file] Đo IP ra ngoài THẬT của Telegram Portable: mở 1 kết nối đi đúng đường Telegram đang đi - qua cầu nối: SOCKS5 127.0.0.1:<cổng cầu nối> (đăng nhập đúng user/pass Telegram dùng) -> cầu nối -> proxy HTTP thật - không cầu nối: thẳng tới proxy SOCKS5 / HTTP ghi trong Telegram rồi hỏi trang tra IP (ipinfo.io, hỏng thì api.ipify.org) qua kết nối đó -> IP mà mọi máy chủ ngoài (kể cả Telegram) nhìn thấy.",
+      "require": "const { checkIp } = require('telv/telv_checkIp');",
+      "where": "scripts/telv/telv_checkIp.js:88",
+      "level": "tiện ích"
+    },
+    {
+      "module": "telv/telv_proxy",
+      "name": "readTgProxy",
+      "call": "readTgProxy(dir)",
+      "kind": "sync",
+      "doc": "(chưa có chú thích trong code)",
+      "require": "const { readTgProxy } = require('telv/telv_proxy');",
+      "where": "scripts/telv/telv_proxy.js:234",
+      "level": "tiện ích"
+    },
+    {
+      "module": "telv/telv_proxy",
+      "name": "writeTgProxy",
+      "call": "writeTgProxy(dir, px)",
+      "kind": "sync",
+      "doc": "(chưa có chú thích trong code)",
+      "require": "const { writeTgProxy } = require('telv/telv_proxy');",
+      "where": "scripts/telv/telv_proxy.js:267",
+      "level": "tiện ích"
+    },
+    {
+      "module": "telv/telv_proxy",
+      "name": "matches",
+      "call": "matches(blk, px)",
+      "kind": "sync",
+      "doc": "(chưa có chú thích trong code)",
+      "require": "const { matches } = require('telv/telv_proxy');",
+      "where": "scripts/telv/telv_proxy.js:249",
+      "level": "tiện ích"
+    },
+    {
+      "module": "telv/telv_proxy",
+      "name": "describe",
+      "call": "describe(blk)",
+      "kind": "sync",
+      "doc": "(chưa có chú thích trong code)",
+      "require": "const { describe } = require('telv/telv_proxy');",
+      "where": "scripts/telv/telv_proxy.js:254",
+      "level": "tiện ích"
+    },
+    {
+      "module": "telv/telv_proxy",
+      "name": "isTgRunning",
+      "call": "isTgRunning(dir)",
+      "kind": "sync",
+      "doc": "Telegram.exe đang chạy ĐÚNG folder này? (so -workdir, \\1\\Telegram không khớp nhầm \\10\\Telegram)",
+      "require": "const { isTgRunning } = require('telv/telv_proxy');",
+      "where": "scripts/telv/telv_proxy.js:219",
+      "level": "tiện ích"
+    },
+    {
+      "module": "./writeExcelCell",
+      "name": "writeExcelCell",
+      "call": "await writeExcelCell(excelRowNumber, columnLetter, value)",
+      "kind": "async",
+      "doc": "[đầu file] Ghi 1 giá trị vào ĐÚNG 1 ô (dòng + cột) trong snapshot Excel đã import (data/excel-snapshot.json -- xem dataPaths.js, POST /api/excel-snapshot trong server.js). Dùng chung cho mọi script cần ghi kết quả ngược lại Excel (VD: kết quả check suspend của 1 tài khoản khác).",
+      "require": "const { writeExcelCell } = require('./writeExcelCell');",
+      "where": "scripts/writeExcelCell.js:36",
+      "level": "tiện ích"
+    },
+    {
+      "module": "./readGoogleSheetCell",
+      "name": "readGoogleSheetCell",
+      "call": "readGoogleSheetCell(rowOrInput, column, tabName)",
+      "kind": "sync",
+      "doc": "[đầu file] Đọc giá trị tại 1 ô từ snapshot Google Sheet đã sync (data/google-sheet-snapshot.json -- xem datapaths.js, syncGoogleSheet.js, POST /api/google-sheet-sync trong server.js). - CỘT: bạn tự nhập TÊN CỘT (đúng chữ ở dòng 1 của Google Sheet, không",
+      "require": "const { readGoogleSheetCell } = require('./readGoogleSheetCell');",
+      "where": "scripts/readGoogleSheetCell.js:35",
+      "level": "tiện ích"
+    },
+    {
+      "module": "./loginTask",
+      "name": "runLoginTask",
+      "call": "await runLoginTask(page, context, log, require, input)",
+      "kind": "async",
+      "doc": "Điểm vào (export) -- main.js require('./loginTask') rồi gọi hàm này. KHÔNG còn đoạn \"await waitForRewardMode(page); ...\" chạy trần ở top- level nữa (đó chính là nguyên nhân lỗi \"require() cannot be used on an ESM graph with top-level await\" -- Node cấm require() 1 file có await nằm NGOÀI mọi hàm). Toàn bộ 3 bước giờ nằm gọn trong hàm này.",
+      "require": "const { runLoginTask } = require('./loginTask');",
+      "where": "scripts/loginTask.js:392",
+      "level": "tiện ích"
+    },
+    {
+      "module": "./datapaths",
+      "name": "DATA_DIR",
+      "call": "DATA_DIR",
+      "kind": "hằng / object",
+      "doc": "(chưa có chú thích trong code)",
+      "require": "const { DATA_DIR } = require('./datapaths');",
+      "where": "scripts/datapaths.js:43",
+      "level": "tiện ích"
+    },
+    {
+      "module": "./datapaths",
+      "name": "SCREENSHOT_SETTINGS_FILE",
+      "call": "SCREENSHOT_SETTINGS_FILE",
+      "kind": "hằng / object",
+      "doc": "Cài đặt chụp màn hình (thư mục / tiền tố / hậu tố) -- nhập ở ô \"Chụp màn hình\" trên trang editor, server.js ghi (POST /api/screenshot-settings), xlv2_getScreenShot.js đọc lại MỖI LẦN gọi.",
+      "require": "const { SCREENSHOT_SETTINGS_FILE } = require('./datapaths');",
+      "where": "scripts/datapaths.js:63",
+      "level": "tiện ích"
+    },
+    {
+      "module": "./datapaths",
+      "name": "EXCEL_SNAPSHOT_FILE",
+      "call": "EXCEL_SNAPSHOT_FILE",
+      "kind": "hằng / object",
+      "doc": "(chưa có chú thích trong code)",
+      "require": "const { EXCEL_SNAPSHOT_FILE } = require('./datapaths');",
+      "where": "scripts/datapaths.js:44",
+      "level": "tiện ích"
+    },
+    {
+      "module": "./datapaths",
+      "name": "EXCEL_RESULTS_FILE",
+      "call": "EXCEL_RESULTS_FILE",
+      "kind": "hằng / object",
+      "doc": "(chưa có chú thích trong code)",
+      "require": "const { EXCEL_RESULTS_FILE } = require('./datapaths');",
+      "where": "scripts/datapaths.js:45",
+      "level": "tiện ích"
+    },
+    {
+      "module": "./datapaths",
+      "name": "EXCEL_HEADER_FILE",
+      "call": "EXCEL_HEADER_FILE",
+      "kind": "hằng / object",
+      "doc": "Dòng tiêu đề (dòng 1) của file Excel import gần nhất: { A: 'STT', B: 'Name', ... } -- snapshot ở trên chỉ chứa dữ liệu từ dòng 2, file này để excel-results.xlsx giữ đúng tên cột gốc thay vì A, B, C... (xem writeResultsXlsx trong xlv1_exportSnapshotToExcel.js).",
+      "require": "const { EXCEL_HEADER_FILE } = require('./datapaths');",
+      "where": "scripts/datapaths.js:48",
+      "level": "tiện ích"
+    },
+    {
+      "module": "./datapaths",
+      "name": "GOOGLE_SHEET_SNAPSHOT_FILE",
+      "call": "GOOGLE_SHEET_SNAPSHOT_FILE",
+      "kind": "hằng / object",
+      "doc": "Nguồn dữ liệu THỨ HAI, song song với Excel ở trên -- KHÔNG liên quan, không đọc/ghi đè lẫn nhau. GOOGLE_SHEET_SNAPSHOT_FILE là bản snapshot JSON của Google Sheet (viết bởi syncGoogleSheet.js, đọc bởi readGoogleSheetCell.js), cùng định dạng mảng-object-theo-cột-chữ như excel-snapshot.json. GOOGLE_SERVICE_ACCOUNT_FILE là file key .json của Google Service Account dùng để xác thực với Google Sheets API -- đặt cùng thư mục DATA_DIR, KHÔNG commit lên git.",
+      "require": "const { GOOGLE_SHEET_SNAPSHOT_FILE } = require('./datapaths');",
+      "where": "scripts/datapaths.js:57",
+      "level": "tiện ích"
+    },
+    {
+      "module": "./datapaths",
+      "name": "GOOGLE_SERVICE_ACCOUNT_FILE",
+      "call": "GOOGLE_SERVICE_ACCOUNT_FILE",
+      "kind": "hằng / object",
+      "doc": "(chưa có chú thích trong code)",
+      "require": "const { GOOGLE_SERVICE_ACCOUNT_FILE } = require('./datapaths');",
+      "where": "scripts/datapaths.js:58",
+      "level": "tiện ích"
+    },
+    {
+      "module": "./mailtm",
+      "name": "getMailTmToken",
+      "call": "await getMailTmToken(page, address, password)",
+      "kind": "async",
+      "doc": "Authenticates with a mail.tm account (its OWN password -- separate from whatever site you're using it to receive codes for) and returns the bearer token to use for every subsequent call.",
+      "require": "const { getMailTmToken } = require('./mailtm');",
+      "where": "scripts/mailtm.js:32",
+      "level": "tiện ích"
+    },
+    {
+      "module": "./mailtm",
+      "name": "waitForVerificationCode",
+      "call": "await waitForVerificationCode(page, token, { timeoutMs = 90000, pollMs = 4000, sinceMs = null } = {})",
+      "kind": "async",
+      "doc": "Polls the inbox (newest message first) until it finds one whose FULL body contains a 6-digit code, or gives up after timeoutMs. Checks the full message (GET /messages/{id}), not just the list endpoint's \"intro\" preview -- the intro is truncated and can cut off before reaching the code. `sinceMs`, if given, ignores any message created before that time -- pass Date.now() (captured right before triggering the \"send code\" on the site you're logging into) so a stale code left over from an earlier attempt in the same inbox never gets picked up by mistake. CAVEAT: the code-matching regex (/\\b\\d{6}\\b/",
+      "require": "const { waitForVerificationCode } = require('./mailtm');",
+      "where": "scripts/mailtm.js:61",
+      "level": "tiện ích"
+    }
+  ],
+  "modules": [
+    {
+      "module": "common/helpers",
+      "file": "scripts/common/helpers.js",
+      "level": "tiện ích",
+      "exports": "waitAndScreenshot, getPageInfo, totp, showVisibleCursor, moveMouseVisibly, clickVisibly, typeVisibly, focusFieldVaried, confirmStepVaried, typeWithJitter, humanPause",
+      "header": "",
+      "usage": "",
+      "warn": ""
+    },
+    {
+      "module": "common/xlv1_actions",
+      "file": "scripts/common/xlv1_actions.js",
+      "level": "cấp 1 -- thao tác cơ bản",
+      "exports": "useLog, isShown, waitEl, waitGone, waitAny, scrollEl, hoverEl, clickEl, typeEl, getText, pause, whileHandle, clickNewTab, closeOtherTabs, dblClickEl, rightClickEl, checkEl, whileGuard, shotScreen",
+      "header": "Thao tác \"1 tham số = element\" -- truyền locator vào là xong, page lấy từ chính locator (el.page()). Bên trong dùng lại đúng các hàm \"người thật\" của project: click -> scrollToElement (lăn chuột thật tới phần tử) + clickVisibly (đi chuột Fitts, điểm nhấn lệch tâm, humanPressMouse) gõ -> clickEl rồi humanType (nhịp gõ theo số đo thật + kiểu tay của profile, có gõ sai/xoá với văn bản tự nhiên)",
+      "usage": "const { useLog, waitEl, clickEl, typeEl, whileHandle } = require('common/xlv1_actions');\r\n  useLog(log);                                         // 1 lần đầu script -- để log hiện ra màn hình Run\r\n  if (await waitEl(page.getByRole('button', { name: 'Next' }))) await clickEl(page.getByRole('button', { name: 'Next' }));\r\n  await typeEl(page.locator('input[name=\"text\"]'), 'abc@gmail.com');\r\n  await whileHandle([\r\n    { el: page.getByRole('button', { name: 'Accept all cookies' }), click: true },\r\n    { el: page.locator('input[name=\"password\"]'), type: 'mat_khau' },\r\n    { el: page.locator('[data-testid=\"SideNav_AccountSwitcher_Button\"]'), done: true },\r\n  ], { timeout: 60000 });\r\n  // click có thể mở tab mới: clickNewTab trả về tab mới (null = không mở) -> if; xong thì đóng hết, chỉ giữ tab đầu tiên\r\n  const newTab = await clickNewTab(page.locator('a.open'));                   // hoặc clickN",
+      "warn": ""
+    },
+    {
+      "module": "common/xlv1_changeProxy",
+      "file": "scripts/common/xlv1_changeProxy.js",
+      "level": "cấp 1 -- thao tác cơ bản",
+      "exports": "changeProxy, getProxyResetUrl, ensureNetwork, installNetGuard, endProxyUse, checkNetworkOnce",
+      "header": "Đổi IP của 1 proxy XOAY (rotating) bằng cách tự nhận diện proxy hiện tại của PROFILE ĐANG CHẠY (qua `proxyInfo` -- server.js tra từ profiles.json và truyền vào script, xem runScriptOnProfile trong server.js), rồi GỌI link reset tương ứng THẲNG từ máy (Node fetch,",
+      "usage": "const { changeProxy } = require('common/xlv1_changeProxy');\n  await changeProxy(context, proxyInfo, log); // context + proxyInfo đều đã có sẵn trong main.js",
+      "warn": ""
+    },
+    {
+      "module": "common/xlv1_clickElementOnScreen",
+      "file": "scripts/common/xlv1_clickElementOnScreen.js",
+      "level": "cấp 1 -- thao tác cơ bản",
+      "exports": "clickElementOnScreen",
+      "header": "",
+      "usage": "",
+      "warn": ""
+    },
+    {
+      "module": "common/xlv1_ensureSingleTab",
+      "file": "scripts/common/xlv1_ensureSingleTab.js",
+      "level": "cấp 1 -- thao tác cơ bản",
+      "exports": "ensureSingleTab",
+      "header": "",
+      "usage": "const { ensureSingleTab } = require('common/xlv1_ensureSingleTab');\r\n  await ensureSingleTab(context, log); // trước goto hoặc trước click trên tab chính\r\n  await ensureSingleTab(context, log, page); // đóng tab thừa nhưng giữ `page` (đang thao tác trên tab phụ)",
+      "warn": ""
+    },
+    {
+      "module": "common/xlv1_exportSnapshotToExcel",
+      "file": "scripts/common/xlv1_exportSnapshotToExcel.js",
+      "level": "cấp 1 -- thao tác cơ bản",
+      "exports": "exportSnapshotToExcel, writeResultsXlsx",
+      "header": "Chuyển TOÀN BỘ snapshot JSON hiện tại (data/excel-snapshot.json) thành 1 file .xlsx THẬT (data/excel-results.xlsx) -- mở trực tiếp bằng Excel được. KHÁC với đoạn tự sinh .xlsx bên trong writeExcelCell.js (chỉ chạy \"tiện thể\" mỗi lần ghi 1 ô) -- hàm này gọi ĐỘC LẬP, bất cứ lúc",
+      "usage": "const { exportSnapshotToExcel } = require('./exportSnapshotToExcel');\r\n  const outputPath = await exportSnapshotToExcel();\r\n  log(`Đã xuất ra: ${outputPath}`);",
+      "warn": "Usage require('./exportSnapshotToExcel') -- đúng ra là require('common/xlv1_exportSnapshotToExcel')"
+    },
+    {
+      "module": "common/xlv1_getDeviceInfo",
+      "file": "scripts/common/xlv1_getDeviceInfo.js",
+      "level": "cấp 1 -- thao tác cơ bản",
+      "exports": "getDeviceInfo",
+      "header": "Lấy IP public + User-Agent ĐANG THỰC SỰ ĐI RA của profile đang chạy -- dùng page.request (giống hệt xlv1_getXStatus.js), nên đi ĐÚNG qua proxy/context của profile đó. KHÔNG dùng module https trần của Node -- làm vậy sẽ đi thẳng từ máy host, bỏ qua proxy của profile, cho ra",
+      "usage": "const { getDeviceInfo } = require('common/xlv1_getDeviceInfo');\r\n  const { ip, userAgent } = await getDeviceInfo(page, log);",
+      "warn": ""
+    },
+    {
+      "module": "common/xlv1_humanInput",
+      "file": "scripts/common/xlv1_humanInput.js",
+      "level": "cấp 1 -- thao tác cơ bản",
+      "exports": "persona, humanWheel, humanMove, clickPoint, humanPressMouse, humanType",
+      "header": "Mô phỏng con lăn / di chuột / click / gõ phím theo SỐ ĐO THẬT (trang /input-test, Windows, Chrome, scale 100%, 10/2026): Con lăn : mỗi sự kiện đúng 1 nấc = deltaY 100, wheelDeltaY -120 khớp theo. (Chuột thật đôi khi ra 200/-240 khi Chrome gộp 2 nấc, nhưng sự kiện giả lập 200 vẫn báo wheelDeltaY -120 -- lệch nhau, lộ -- nên KHÔNG gửi 200.) 1-7 nấc mỗi lượt (trung vị 3), nấc cách nhau 16-90ms (trung",
+      "usage": "",
+      "warn": ""
+    },
+    {
+      "module": "common/xlv1_markProfileForRecreate",
+      "file": "scripts/common/xlv1_markProfileForRecreate.js",
+      "level": "cấp 1 -- thao tác cơ bản",
+      "exports": "markProfileForRecreate",
+      "header": "Đánh dấu 1 profile \"cần xoá và tạo lại (cùng tên)\" NGAY SAU KHI nó đóng -- KHÔNG xoá ngay tại đây, vì script đang chạy CHÍNH BÊN TRONG profile đó (xoá thư mục dữ liệu trong khi Chrome của chính nó đang mở sẽ hỏng/crash ngay lập tức). Việc xoá+tạo lại thật sự do",
+      "usage": "const { markProfileForRecreate } = require('common/xlv1_markProfileForRecreate');\r\n  await markProfileForRecreate(proxyInfo.profileId, proxyInfo.profileName, currentExcelRow, log);",
+      "warn": ""
+    },
+    {
+      "module": "common/xlv1_readExcelCell",
+      "file": "scripts/common/xlv1_readExcelCell.js",
+      "level": "cấp 1 -- thao tác cơ bản",
+      "exports": "readExcelCell",
+      "header": "Đọc giá trị tại ĐÚNG 1 ô (dòng + cột) từ snapshot Excel đã import (data/excel-snapshot.json -- xem dataPaths.js, POST /api/excel-snapshot trong server.js). Dùng chung cho mọi script cần đọc dữ liệu ở 1 dòng KHÁC với dòng đang chạy -- VD xlv3_follow_friends.js đọc username ở",
+      "usage": "const { readExcelCell } = require('./readExcelCell');\r\n  const targetUsername = readExcelCell(202, 'D'); // đọc cột D, dòng Excel số 202",
+      "warn": "Usage require('./readExcelCell') -- đúng ra là require('common/xlv1_readExcelCell')"
+    },
+    {
+      "module": "common/xlv1_scrollToElement",
+      "file": "scripts/common/xlv1_scrollToElement.js",
+      "level": "cấp 1 -- thao tác cơ bản",
+      "exports": "scrollToElement",
+      "header": "Lướt TỚI 1 phần tử ĐÃ CÓ trong DOM bằng con lăn chuột (nhiều lượt cuộn có quán tính, dừng nghỉ giữa các lượt) cho tới khi nó nằm quanh giữa màn hình -- thay cho scrollIntoViewIfNeeded() (nhảy tức thời tới đích, không có sự kiện wheel nào, không giống người). Mỗi lượt đo lại vị trí phần tử (timeline X ảo hoá + bài mới chèn vào có thể làm phần tử dịch chuyển trong lúc lướt). Trả về true nếu phần tử ",
+      "usage": "const { scrollToElement } = require('common/xlv1_scrollToElement');\r\n  const ok = await scrollToElement(page, log, deps, locator, 'bài viết statusId=123');",
+      "warn": ""
+    },
+    {
+      "module": "common/xlv2_attachFile",
+      "file": "scripts/common/xlv2_attachFile.js",
+      "level": "cấp 2 -- ghép vài thao tác",
+      "exports": "xlv2_attachFile",
+      "header": "Đính 1 file (VD ảnh chụp từ xlv2_getScreenShot) vào ô comment/reply/đăng bài của X MÀ KHÔNG dùng clipboard của hệ điều hành và KHÔNG mở cửa sổ chọn file thật -- nên 4 profile chạy cùng lúc không thể dán nhầm ảnh của nhau. `input_image_element` (BẠN ĐIỀN SAU -- Locator hoặc chuỗi selector/xpath)",
+      "usage": "const { xlv2_attachFile } = require('common/xlv2_attachFile');\r\n  const input_image_element = ' ... '; // <-- điền sau: selector/xpath (hoặc page.locator(...)) của nút thêm ảnh / ô input file\r\n  const ok = await xlv2_attachFile(page, log, input_image_element, filePath, { previewElement: ' ... ' });\r\n  // filePath: đường dẫn file (hoặc mảng đường dẫn nếu ô cho phép chọn nhiều file), VD giá trị trả về của xlv2_getScreenShot\r\n  // trả về true nếu đã đính xong, false nếu lỗi",
+      "warn": ""
+    },
+    {
+      "module": "common/xlv2_getScreenShot",
+      "file": "scripts/common/xlv2_getScreenShot.js",
+      "level": "cấp 2 -- ghép vài thao tác",
+      "exports": "xlv2_getScreenShot",
+      "header": "Chụp ảnh đúng VÙNG BAO QUANH 2-3 element (hộp nhỏ nhất ôm trọn tất cả + lề) trên `page` CỦA PROFILE ĐANG CHẠY -- dùng chính page đó, không mở trình duyệt nào khác -- rồi lưu thành .png vào thư mục cấu hình ở trang editor (ô \"Chụp màn hình\", lưu ở DATA_DIR/screenshot-settings.json, đọc",
+      "usage": "const { xlv2_getScreenShot } = require('common/xlv2_getScreenShot');\r\n  await xlv2_getScreenShot(page, log, [elA, elB, elC], row.__excelRow);\r\n  // mỗi phần tử: Locator của Playwright hoặc chuỗi selector/xpath ('//*[@data-testid=\"x\"]')\r\n  // trả về đường dẫn file đã lưu, hoặc null nếu không chụp được",
+      "warn": ""
+    },
+    {
+      "module": "xlv/xlv1_findTweetInTimeline",
+      "file": "scripts/xlv/xlv1_findTweetInTimeline.js",
+      "level": "cấp 1 -- thao tác cơ bản",
+      "exports": "findTweetInTimeline, targetTweetLocator",
+      "header": "Dùng chung cho MỌI nơi cần \"tìm 1 tweet cụ thể\" -- tìm ngay trên trang đang xem trước (VD đang lướt Home), không có mới vào profile cuộn xuống dần tìm trên timeline -- newFile_02.js (tìm bài để retweet), và các file sau này (like, reply, quote...) đều cần lại đúng việc này.",
+      "usage": "const { findTweetInTimeline } = require('./findTweetInTimeline');\r\n  const found = await findTweetInTimeline(page, log, deps, postTweetContainer, `statusId=${statusId}`);\r\n  if (!found) throw new Error(...);",
+      "warn": "Usage require('./findTweetInTimeline') -- đúng ra là require('xlv/xlv1_findTweetInTimeline')"
+    },
+    {
+      "module": "xlv/xlv1_getXStatus",
+      "file": "scripts/xlv/xlv1_getXStatus.js",
+      "level": "cấp 1 -- thao tác cơ bản",
+      "exports": "getXStatus, detectXStatusOnPage",
+      "header": "Check 1 username X (Twitter) có bị suspend hay không. ĐỔI LẦN 3: \"gọi API ngầm\" (dù bằng page.request hay bằng request context riêng) bị đánh giá là không khả thi. Giờ mở hẳn 1 CỬA SỔ ẨN DANH THẬT -- browser MỚI HOÀN TOÀN (chromium.launch(), KHÔNG phải",
+      "usage": "const { getXStatus } = require('xlv/xlv1_getXStatus');\r\n  const xStatus = await getXStatus(username, proxyInfo, log); // proxyInfo do server.js tự truyền vào",
+      "warn": ""
+    },
+    {
+      "module": "xlv/xlv1_homeBrowseCounter",
+      "file": "scripts/xlv/xlv1_homeBrowseCounter.js",
+      "level": "cấp 1 -- thao tác cơ bản",
+      "exports": "getTasksDone, markTaskDone, summarizeAllTasks, resetAllTasks, taskStateAll, HOME_BROWSE_DIR",
+      "header": "Bộ đánh dấu các task (hàm follow/post/retweet... trong runRandom của xlv3_Interactx.js) đã chạy THÀNH CÔNG cho từng tài khoản X. Đánh dấu VĨNH VIỄN (không tự reset theo ngày): mỗi lần chạy interactX chỉ bốc vài task CHƯA xong, dần dần làm hết cả bộ. Muốn làm lại từ đầu (VD vừa đặt lại toàn bộ task mới) -> bấm nút \"Reset Done Task\" trên trang editor (server.js gọi resetAllTasks()). Đánh dấu theo TÊ",
+      "usage": "const { getTasksDone, markTaskDone } = require('xlv/xlv1_homeBrowseCounter');\r\n  const names = getTasksDone(username);              // tên các hàm đã chạy thành công (từ lần Reset gần nhất)\r\n  markTaskDone(username, 'follow_a');                // ghi nhận 1 hàm vừa chạy thành công",
+      "warn": ""
+    },
+    {
+      "module": "xlv/xlv1_safeClickPoint",
+      "file": "scripts/xlv/xlv1_safeClickPoint.js",
+      "level": "cấp 1 -- thao tác cơ bản",
+      "exports": "pickSafeClickPoint",
+      "header": "Dùng chung cho MỌI nơi cần \"click an toàn vào tweetText\" -- kể cả khi KHÔNG biết trước bài nào (interactXHome.js đọc bài ngẫu nhiên) lẫn khi biết trước bài đích cụ thể (openTweetDetail.js dùng cái này bên trong nó, cho newFile_02.js).",
+      "usage": "const { pickSafeClickPoint } = require('./safeClickPoint');\r\n  const p = await pickSafeClickPoint(tweetTextLocator);\r\n  if (p) { await ambientMouseMove(page, moveMouseVisibly); await clickVisibly(page, p); }",
+      "warn": "Usage require('./safeClickPoint') -- đúng ra là require('xlv/xlv1_safeClickPoint')"
+    },
+    {
+      "module": "xlv/xlv2_checkFollowers",
+      "file": "scripts/xlv/xlv2_checkFollowers.js",
+      "level": "cấp 2 -- ghép vài thao tác",
+      "exports": "xlv2_checkFollowers, parseFollowerCount",
+      "header": "Đọc số Followers của profile đang đăng nhập. Luồng: 1) Click AppTabBar_Profile_Link (human click = clickVisibly có sẵn trong deps) -> đợi 1-3 giây. 2) Đợi link Followers hiện ra. NEO vào CHỮ \"Followers\" (hoặc \"Follower\" khi chỉ có 1 người), KHÔNG dựa vào",
+      "usage": "const { xlv2_checkFollowers } = require('xlv/xlv2_checkFollowers');\r\n  const followers = await xlv2_checkFollowers(page, log, deps, row.__excelRow);   // row = JSON.parse(input)",
+      "warn": ""
+    },
+    {
+      "module": "xlv/xlv2_gotoProfile",
+      "file": "scripts/xlv/xlv2_gotoProfile.js",
+      "level": "cấp 2 -- ghép vài thao tác",
+      "exports": "gotoProfile",
+      "header": "",
+      "usage": "",
+      "warn": ""
+    },
+    {
+      "module": "xlv/xlv2_openTweetAndCheck",
+      "file": "scripts/xlv/xlv2_openTweetAndCheck.js",
+      "level": "cấp 2 -- ghép vài thao tác",
+      "exports": "openTweetDetail",
+      "header": "Dùng khi ĐÃ BIẾT TRƯỚC bài đích cụ thể (VD: newFile_02.js) -- expectedStatusHref BẮT BUỘC (VD: \"/Toobit_official/status/2091867062373360109\"). KHÔNG dùng được cho interactXHome.js vì nó mở bài NGẪU NHIÊN, không có href cụ thể nào để so khớp -- interactXHome.js dùng thẳng",
+      "usage": "const { openTweetDetail } = require('./openTweetDetail');\r\n  await openTweetDetail(page, log, deps, tweetText, `/${username}/status/${statusId}`);",
+      "warn": "Usage require('./openTweetDetail') -- đúng ra là require('xlv/xlv2_openTweetAndCheck')"
+    },
+    {
+      "module": "xlv/xlv2_openTweetDetail",
+      "file": "scripts/xlv/xlv2_openTweetDetail.js",
+      "level": "cấp 2 -- ghép vài thao tác",
+      "exports": "openTweetDetail",
+      "header": "Dùng khi ĐÃ BIẾT TRƯỚC bài đích cụ thể (VD: newFile_02.js) -- expectedStatusHref BẮT BUỘC (VD: \"/Toobit_official/status/2091867062373360109\"). KHÔNG dùng được cho interactXHome.js vì nó mở bài NGẪU NHIÊN, không có href cụ thể nào để so khớp -- interactXHome.js dùng thẳng",
+      "usage": "const { openTweetDetail } = require('./openTweetDetail');\r\n  await openTweetDetail(page, log, deps, tweetText, `/${username}/status/${statusId}`);",
+      "warn": "Usage require('./openTweetDetail') -- đúng ra là require('xlv/xlv2_openTweetDetail')"
+    },
+    {
+      "module": "xlv/xlv2_seeTweetInTimeline",
+      "file": "scripts/xlv/xlv2_seeTweetInTimeline.js",
+      "level": "cấp 2 -- ghép vài thao tác",
+      "exports": "xlv2_seeTweetInTimeline",
+      "header": "",
+      "usage": "",
+      "warn": ""
+    },
+    {
+      "module": "xlv/xlv3_follow_friends",
+      "file": "scripts/xlv/xlv3_follow_friends.js",
+      "level": "cấp 3 -- nghiệp vụ trọn gói",
+      "exports": "xlv3_follow_friends",
+      "header": "⭐ ĐÂY LÀ BẢN XỊN NHẤT cho việc \"follow 1 tài khoản\" -- xlv3_follow_someone.js là bản cũ đã ngưng dùng (còn username hard-code, không xử lý suspended), không cần đụng tới nữa. ⭐ Follow 1 username CỤ THỂ (nhận thẳng qua tham số) -- KHÔNG còn tự",
+      "usage": "//  *   const { runFollowFriends } = require('xlv/xlv3_follow_friends');\r\n//  *   await runFollowFriends(page, log, deps, targetUsername, targetExcelRow);\r\n//  * -----------------------------------------------------------------------",
+      "warn": "Usage gọi runFollowFriends -- không có trong export"
+    },
+    {
+      "module": "xlv/xlv3_get_friends",
+      "file": "scripts/xlv/xlv3_get_friends.js",
+      "level": "cấp 3 -- nghiệp vụ trọn gói",
+      "exports": "",
+      "header": "",
+      "usage": "",
+      "warn": "file không export gì (trống / chưa xong)"
+    },
+    {
+      "module": "xlv/xlv3_Interactx",
+      "file": "scripts/xlv/xlv3_Interactx.js",
+      "level": "cấp 3 -- nghiệp vụ trọn gói",
+      "exports": "interactX",
+      "header": "Bước \"interact\" chạy SAU khi loginX.js xác nhận tài khoản ở trạng thái Done_X (main.js là nơi quyết định có gọi file này hay không, dựa vào status loginX.js trả về). Hiện tại chỉ gọi browseHomeVaried() (lướt Home với hành vi đa dạng) --",
+      "usage": "const { interactX } = require('./interactX');\r\n  await interactX(page, context, log, require, input);",
+      "warn": "Usage require('./interactX') -- đúng ra là require('xlv/xlv3_Interactx')"
+    },
+    {
+      "module": "xlv/xlv3_interactXHome",
+      "file": "scripts/xlv/xlv3_interactXHome.js",
+      "level": "cấp 3 -- nghiệp vụ trọn gói",
+      "exports": "browseHomeVaried, ambientMouseMove, momentumScroll",
+      "header": "X.com-SPECIFIC behavior for browsing Home. - Tổng thời lượng phiên: random 20s-60s MỖI LẦN CHẠY, không cố định. - Hành vi NỀN: đọc + cuộn -- chủ yếu cuộn xuống, thỉnh thoảng cuộn lên, thỉnh thoảng dừng hẳn 5-10s để \"đọc\", thỉnh thoảng mở 1 bài",
+      "usage": "const helpers = require('common/helpers');\r\n  const { browseHomeVaried } = require('./interactXHome');\r\n  await browseHomeVaried(page, log, helpers);\r\n\nTham số thứ 3 là module helpers.js ĐÃ require() sẵn (không phải\r\nrequire() lại từ trong file này) -- lý do y hệt các file khác trong\r\ndự án: server.js chỉ xoá cache của module mà SCRIPT tự require() trực\r\ntiếp, require() lồng bên trong 1 file khác có nguy cơ dính bản cache\r\ncũ tuỳ thứ tự gọi.",
+      "warn": "Usage require('./interactXHome') -- đúng ra là require('xlv/xlv3_interactXHome')"
+    },
+    {
+      "module": "xlv/xlv3_interactXHome_Update",
+      "file": "scripts/xlv/xlv3_interactXHome_Update.js",
+      "level": "cấp 3 -- nghiệp vụ trọn gói",
+      "exports": "browseHomeVaried, ambientMouseMove, momentumScroll",
+      "header": "X.com-SPECIFIC behavior for browsing Home. NÂNG CẤP v4 Mọi chỗ sửa/thêm trong file đều đánh dấu \"[UPDATE Ux]\" -- tìm chữ đó là thấy. U1. Ô \"Show N posts\" (bài mới) trên Home: thấy thì (thường) bấm, lướt lên vài",
+      "usage": "const helpers = require('common/helpers');\n  const { browseHomeVaried } = require('xlv/xlv3_interactXHome_Update');\n  await browseHomeVaried(page, log, helpers);\n\nTham số thứ 3 là module helpers.js ĐÃ require() sẵn (không phải\nrequire() lại từ trong file này) -- lý do y hệt các file khác trong\ndự án: server.js chỉ xoá cache của module mà SCRIPT tự require() trực\ntiếp, require() lồng bên trong 1 file khác có nguy cơ dính bản cache\ncũ tuỳ thứ tự gọi.",
+      "warn": ""
+    },
+    {
+      "module": "xlv/xlv3_like_tweet",
+      "file": "scripts/xlv/xlv3_like_tweet.js",
+      "level": "cấp 3 -- nghiệp vụ trọn gói",
+      "exports": "xlv3_like_tweet",
+      "header": "TODO: mô tả hành vi thật ở đây. KHÔNG được main.js gọi trực tiếp -- cùng quy ước với newFile_01.js: được 1 file khác (VD: interactX.js) require() và gọi, nhận `deps` (helpers, đã require sẵn) và `row` (đã JSON.parse(input) sẵn) từ",
+      "usage": "const { runNewFile02 } = require('./newFile_02');\r\n  await runNewFile02(page, log, deps, row);\r\n\nViệc: cho 1 link bài viết X (postUrl) -- tự phân tích ra username +\r\nstatusId, dùng gotoProfile.js (DÙNG CHUNG với newFile_01.js) để điều\r\nhướng tới đúng trang profile, bấm vào đúng bài viết, chờ vào hẳn\r\ntrang chi tiết bài viết (nhận biết qua link .../analytics), rồi\r\nretweet nếu chưa retweet.",
+      "warn": "Usage gọi runNewFile02 -- không có trong export"
+    },
+    {
+      "module": "xlv/xlv3_loginByCookie",
+      "file": "scripts/xlv/xlv3_loginByCookie.js",
+      "level": "cấp 3 -- nghiệp vụ trọn gói",
+      "exports": "loginByCookie, parseCookies",
+      "header": "Thay thế extension \"Radius X Cookie Login\" -- cùng logic parse chuỗi cookie/MMO y hệt file popup.js gốc, nhưng set cookie thẳng qua API NATIVE của Playwright (context.addCookies()) thay vì qua chrome.cookies.set() bên trong 1 extension. Không cần cài extension",
+      "usage": "const { loginByCookie } = require('xlv/xlv3_loginByCookie');\r\n  const result = await loginByCookie(page, context, log, require, input);\r\n  log(`Trạng thái đăng nhập X: ${result.status}`);",
+      "warn": ""
+    },
+    {
+      "module": "xlv/xlv3_loginX",
+      "file": "scripts/xlv/xlv3_loginX.js",
+      "level": "cấp 3 -- nghiệp vụ trọn gói",
+      "exports": "loginToX",
+      "header": "Login vào X (Twitter) bằng username/password/2FA lấy từ Excel (cột D/E/F). KHÔNG tự check suspended nữa -- main.js lo việc đó TRƯỚC khi gọi vào file này (qua getXStatus() bằng page.request), nên ở đây chỉ còn mỗi việc login.",
+      "usage": "const { loginToX } = require('./loginX');\n  const result = await loginToX(page, context, log, require, input);\n\nCột Excel: D = username, E = password, F = 2FA secret (base32).",
+      "warn": "Usage require('./loginX') -- đúng ra là require('xlv/xlv3_loginX')"
+    },
+    {
+      "module": "xlv/xlv3_postTweet",
+      "file": "scripts/xlv/xlv3_postTweet.js",
+      "level": "cấp 3 -- nghiệp vụ trọn gói",
+      "exports": "xlv3_postTweet",
+      "header": "Đăng 1 tweet mới với nội dung tweetContent (nơi gọi tự lấy rồi truyền vào). Luồng: 1) Click nút SideNav_NewTweet_Button (human click = clickVisibly có sẵn trong deps). 2) Đợi ô soạn tweet (tweetTextarea_0 nằm cùng khối với tweetButton) hiện ra.",
+      "usage": "const { xlv3_postTweet } = require('xlv/xlv3_postTweet');\r\n  await xlv3_postTweet(page, log, deps, tweetContent);",
+      "warn": ""
+    },
+    {
+      "module": "xlv/xlv3_reply_tweet",
+      "file": "scripts/xlv/xlv3_reply_tweet.js",
+      "level": "cấp 3 -- nghiệp vụ trọn gói",
+      "exports": "xlv3_reply_tweet",
+      "header": "TODO: mô tả hành vi thật ở đây. KHÔNG được main.js gọi trực tiếp -- cùng quy ước với newFile_01.js: được 1 file khác (VD: interactX.js) require() và gọi, nhận `deps` (helpers, đã require sẵn) và `row` (đã JSON.parse(input) sẵn) từ",
+      "usage": "const { runNewFile02 } = require('./newFile_02');\r\n  await runNewFile02(page, log, deps, row);\r\n\nViệc: cho 1 link bài viết X (postUrl) -- tự phân tích ra username +\r\nstatusId, dùng gotoProfile.js (DÙNG CHUNG với newFile_01.js) để điều\r\nhướng tới đúng trang profile, bấm vào đúng bài viết, chờ vào hẳn\r\ntrang chi tiết bài viết (nhận biết qua link .../analytics), rồi\r\nretweet nếu chưa retweet.",
+      "warn": "Usage gọi runNewFile02 -- không có trong export"
+    },
+    {
+      "module": "xlv/xlv3_retweet_targettw",
+      "file": "scripts/xlv/xlv3_retweet_targettw.js",
+      "level": "cấp 3 -- nghiệp vụ trọn gói",
+      "exports": "xlv3_retweet_targettw",
+      "header": "TODO: mô tả hành vi thật ở đây. KHÔNG được main.js gọi trực tiếp -- cùng quy ước với newFile_01.js: được 1 file khác (VD: interactX.js) require() và gọi, nhận `deps` (helpers, đã require sẵn) và `row` (đã JSON.parse(input) sẵn) từ",
+      "usage": "const { runNewFile02 } = require('./newFile_02');\r\n  await runNewFile02(page, log, deps, row);\r\n\nViệc: cho 1 link bài viết X (postUrl) -- tự phân tích ra username +\r\nstatusId, dùng gotoProfile.js (DÙNG CHUNG với newFile_01.js) để điều\r\nhướng tới đúng trang profile, bấm vào đúng bài viết, chờ vào hẳn\r\ntrang chi tiết bài viết (nhận biết qua link .../analytics), rồi\r\nretweet nếu chưa retweet.",
+      "warn": "Usage gọi runNewFile02 -- không có trong export"
+    },
+    {
+      "module": "telv/telv1_loginWeb",
+      "file": "scripts/telv/telv1_loginWeb.js",
+      "level": "cấp 1 -- thao tác cơ bản",
+      "exports": "loginTelegramWeb, runPortable",
+      "header": "Đăng nhập Telegram Web (web.telegram.org/a -- Telegram Web A) trong profile Brave đang chạy, LẤY TỪ account đang đăng nhập ở Telegram Portable: 0. Portable + web đều chuyển giao diện tối (Night Mode). 1. Mở web -- đã đăng nhập ĐÚNG account (số ở Settings của web = số Portable) thì thôi; đăng nhập account KHÁC thì Log Out rồi làm tiếp. 2. Đọc SỐ ĐIỆN THOẠI của account ngay trong app Portable (menu ",
+      "usage": "const { loginTelegramWeb } = require('telv/telv1_loginWeb');\n  const tg = await loginTelegramWeb(page, context, log, require);   // tự dùng Telegram Portable gắn với profile đang chạy\n  // hoặc chỉ định: loginTelegramWeb(page, context, log, require, 'C:\\...\\tele_portable_data_2PF\\5')  (đường dẫn đầy đủ)\n  //            hay: loginTelegramWeb(page, context, log, require, '5')  (tên folder trong DEFAULT_PORTABLE_ROOT)\n  log(`Telegram Web: ${tg.status}`);",
+      "warn": ""
+    },
+    {
+      "module": "telv/telv_bridge",
+      "file": "scripts/telv/telv_bridge.js",
+      "level": "tiện ích",
+      "exports": "startBridge, stopBridge, bridgePortFor, httpConnect, bridgeHealth",
+      "header": "Cầu nối cục bộ cho Telegram Portable: SOCKS5 (127.0.0.1) -> đường hầm HTTP CONNECT qua proxy HTTP thật. Vì sao cần: proxy HTTP đang dùng (Squid) CHẶN request HTTP thường tới máy chủ Telegram (403 ERR_ACCESS_DENIED), chỉ cho đường hầm CONNECT. Telegram Desktop ở chế độ proxy \"HTTP\" có lúc gửi HTTP thường -> bị chặn -> \"Reconnect in ...\" mãi. Ở chế độ SOCKS5 thì Telegram chỉ mở kết nối TCP -> cầu nố",
+      "usage": "",
+      "warn": ""
+    },
+    {
+      "module": "telv/telv_checkIp",
+      "file": "scripts/telv/telv_checkIp.js",
+      "level": "tiện ích",
+      "exports": "checkIp",
+      "header": "Đo IP ra ngoài THẬT của Telegram Portable: mở 1 kết nối đi đúng đường Telegram đang đi - qua cầu nối: SOCKS5 127.0.0.1:<cổng cầu nối> (đăng nhập đúng user/pass Telegram dùng) -> cầu nối -> proxy HTTP thật - không cầu nối: thẳng tới proxy SOCKS5 / HTTP ghi trong Telegram rồi hỏi trang tra IP (ipinfo.io, hỏng thì api.ipify.org) qua kết nối đó -> IP mà mọi máy chủ ngoài (kể cả Telegram) nhìn thấy.",
+      "usage": "",
+      "warn": ""
+    },
+    {
+      "module": "telv/telv_proxy",
+      "file": "scripts/telv/telv_proxy.js",
+      "level": "tiện ích",
+      "exports": "readTgProxy, writeTgProxy, matches, describe, isTgRunning",
+      "header": "Đọc / đổi proxy của 1 Telegram Desktop Portable -- sửa file config cục bộ <folder Portable>\\Telegram\\tdata\\settingss lúc app ĐANG ĐÓNG (như bấm Settings -> Proxy rồi lưu, nhưng làm offline). KHÔNG gọi mạng, KHÔNG gọi API Telegram, KHÔNG đụng session. Chép từ tele_portable_data_2PF\\_Base_Code\\tg-proxy.js (phần đọc/ghi file giữ nguyên), đổi thành module để server (nút \"Change Tele proxy…\", nút ✈) và",
+      "usage": "",
+      "warn": ""
+    },
+    {
+      "module": "./writeExcelCell",
+      "file": "scripts/writeExcelCell.js",
+      "level": "tiện ích",
+      "exports": "writeExcelCell",
+      "header": "Ghi 1 giá trị vào ĐÚNG 1 ô (dòng + cột) trong snapshot Excel đã import (data/excel-snapshot.json -- xem dataPaths.js, POST /api/excel-snapshot trong server.js). Dùng chung cho mọi script cần ghi kết quả ngược lại Excel (VD: kết quả check suspend của 1 tài khoản khác).",
+      "usage": "const { writeExcelCell } = require('./writeExcelCell');\r\n  await writeExcelCell(targetExcelRow, 'J', 'Done_X');",
+      "warn": ""
+    },
+    {
+      "module": "./readGoogleSheetCell",
+      "file": "scripts/readGoogleSheetCell.js",
+      "level": "tiện ích",
+      "exports": "readGoogleSheetCell",
+      "header": "Đọc giá trị tại 1 ô từ snapshot Google Sheet đã sync (data/google-sheet-snapshot.json -- xem datapaths.js, syncGoogleSheet.js, POST /api/google-sheet-sync trong server.js). - CỘT: bạn tự nhập TÊN CỘT (đúng chữ ở dòng 1 của Google Sheet, không",
+      "usage": "const { readGoogleSheetCell } = require('./readGoogleSheetCell');\r\n  // `row` = object dòng hiện tại như main.js đang dùng (có row.__excelRow)\r\n  const v1 = readGoogleSheetCell(row, 'username'); // dòng hiện tại + tên cột\r\n  const v2 = readGoogleSheetCell(202, 'username'); // hoặc số dòng cụ thể\r\n  const v3 = readGoogleSheetCell(202, 'D');        // hoặc chữ cột\r\n  // Sheet có NHIỀU TAB (VD REPLY, POST): truyền tên tab làm tham số thứ 3\r\n  const reply = readGoogleSheetCell(row, 'content', 'REPLY');\r\n  const post  = readGoogleSheetCell(row, 'content', 'POST');",
+      "warn": ""
+    },
+    {
+      "module": "./loginTask",
+      "file": "scripts/loginTask.js",
+      "level": "tiện ích",
+      "exports": "runLoginTask",
+      "header": "⚠️ BẢN CŨ -- KHÔNG DÙNG FILE NÀY, dùng scripts/Logintaskon.js. ⚠️ File này thiếu hẳn phần xử lý vòng lặp link/unlink tài khoản X mà Logintaskon.js đã có (chỉ so khớp username 1 lần, không tự gỡ-link- lại nếu link nhầm tài khoản khác). Giữ lại file này chỉ để tham khảo",
+      "usage": "",
+      "warn": "đầu file ghi: bản cũ / không dùng"
+    },
+    {
+      "module": "./datapaths",
+      "file": "scripts/datapaths.js",
+      "level": "tiện ích",
+      "exports": "DATA_DIR, SCREENSHOT_SETTINGS_FILE, EXCEL_SNAPSHOT_FILE, EXCEL_RESULTS_FILE, EXCEL_HEADER_FILE, GOOGLE_SHEET_SNAPSHOT_FILE, GOOGLE_SERVICE_ACCOUNT_FILE",
+      "header": "Đường dẫn tuyệt đối tới file dữ liệu dùng chung (hiện tại: snapshot Excel), để các script khác không phải tự đoán đường dẫn. TẠI SAO CẦN FILE RIÊNG NÀY (thay vì main.js tự path.join(__dirname, ...)): code trong main.js/interactX.js/... KHÔNG chạy như 1 module Node bình",
+      "usage": "",
+      "warn": ""
+    },
+    {
+      "module": "./mailtm",
+      "file": "scripts/mailtm.js",
+      "level": "tiện ích",
+      "exports": "getMailTmToken, waitForVerificationCode",
+      "header": "Helpers for logging into mail.tm's API and pulling a verification code out of an inbox. Generic -- not tied to TaskOn or any one site, so anything else you register with a mail.tm address can reuse this too. API reference used (verified against https://docs.mail.tm/ directly,",
+      "usage": "const { getMailTmToken, waitForVerificationCode } = require('./mailtm');\r\n  const token = await getMailTmToken(page, mailAddress, mailPassword);\r\n  const code = await waitForVerificationCode(page, token, { sinceMs: Date.now() });\r\n\nUses page.request (Playwright's built-in HTTP client bound to the\r\nprofile's own browser context) rather than a bare fetch(), so these\r\ncalls go through the SAME network path as everything else the script\r\ndoes -- no separate Node-level HTTP setup needed.",
+      "warn": ""
+    }
+  ],
+  "selectors": [
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"app-bar-close\"]",
+      "count": 15,
+      "files": "xlv3_interactXHome.js, xlv3_interactXHome_Update.js, xlv3_postTweet.js, xlv3_reply_tweet.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"tweet\"]",
+      "count": 12,
+      "files": "xlv1_findTweetInTimeline.js, xlv2_seeTweetInTimeline.js, xlv3_interactXHome.js, xlv3_interactXHome_Update.js, xlv3_like_tweet.js, xlv3_reply_tweet.js, xlv3_retweet_targettw.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"confirmationSheetCancel\"]",
+      "count": 9,
+      "files": "xlv3_postTweet.js, xlv3_reply_tweet.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"tweetText\"]",
+      "count": 8,
+      "files": "xlv1_safeClickPoint.js, xlv2_seeTweetInTimeline.js, xlv3_interactXHome.js, xlv3_interactXHome_Update.js, xlv3_like_tweet.js, xlv3_reply_tweet.js, xlv3_retweet_targettw.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"tweetTextarea_0\"]",
+      "count": 7,
+      "files": "xlv2_openTweetAndCheck.js, xlv2_openTweetDetail.js, xlv3_interactXHome.js, xlv3_interactXHome_Update.js, xlv3_postTweet.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"AppTabBar_Home_Link\"]",
+      "count": 6,
+      "files": "xlv3_interactXHome.js, xlv3_interactXHome_Update.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"unretweet\"]",
+      "count": 6,
+      "files": "xlv2_seeTweetInTimeline.js, xlv3_reply_tweet.js, xlv3_retweet_targettw.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"like\"]",
+      "count": 5,
+      "files": "helpers.js, xlv3_interactXHome.js, xlv3_interactXHome_Update.js, xlv3_like_tweet.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"retweet\"]",
+      "count": 4,
+      "files": "xlv2_seeTweetInTimeline.js, xlv3_retweet_targettw.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"tweetButton\"]",
+      "count": 4,
+      "files": "xlv3_postTweet.js, xlv3_reply_tweet.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"AppTabBar_Explore_Link\"]",
+      "count": 3,
+      "files": "xlv3_interactXHome.js, xlv3_interactXHome_Update.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"AppTabBar_Notifications_Link\"]",
+      "count": 3,
+      "files": "xlv3_interactXHome.js, xlv3_interactXHome_Update.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"AppTabBar_Profile_Link\"]",
+      "count": 3,
+      "files": "xlv2_checkFollowers.js, xlv3_interactXHome.js, xlv3_interactXHome_Update.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"cellInnerDiv\"]",
+      "count": 3,
+      "files": "xlv3_interactXHome.js, xlv3_interactXHome_Update.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"pivot\"]",
+      "count": 3,
+      "files": "xlv3_interactXHome_Update.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"retweetConfirm\"]",
+      "count": 3,
+      "files": "xlv2_seeTweetInTimeline.js, xlv3_reply_tweet.js, xlv3_retweet_targettw.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"ScrollSnap-List\"]",
+      "count": 3,
+      "files": "xlv3_interactXHome_Update.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"SideNav_NewTweet_Button\"]",
+      "count": 3,
+      "files": "xlv3_loginByCookie.js, xlv3_loginX.js, xlv3_postTweet.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"toast\"]",
+      "count": 3,
+      "files": "xlv3_postTweet.js, xlv3_reply_tweet.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"tweetPhoto\"]",
+      "count": 3,
+      "files": "xlv3_interactXHome.js, xlv3_interactXHome_Update.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"unlike\"]",
+      "count": 3,
+      "files": "xlv3_like_tweet.js"
+    },
+    {
+      "kind": "thuộc tính",
+      "selector": "[aria-label=\"History\"]",
+      "count": 2,
+      "files": "xlv3_interactXHome.js, xlv3_interactXHome_Update.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"app-bar-back\"]",
+      "count": 2,
+      "files": "xlv3_interactXHome.js, xlv3_interactXHome_Update.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"AppTabBar_DirectMessage_Link\"]",
+      "count": 2,
+      "files": "xlv3_interactXHome.js, xlv3_interactXHome_Update.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"notification\"]",
+      "count": 2,
+      "files": "xlv3_interactXHome.js, xlv3_interactXHome_Update.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"ocfEnterTextTextInput\"]",
+      "count": 2,
+      "files": "xlv3_loginX.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"reply\"]",
+      "count": 2,
+      "files": "xlv3_reply_tweet.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"tweetButtonInline\"]",
+      "count": 2,
+      "files": "xlv3_reply_tweet.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"typeaheadResult\"]",
+      "count": 2,
+      "files": "xlv2_gotoProfile.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"UserProfileHeader_Items\"]",
+      "count": 2,
+      "files": "xlv1_getXStatus.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"videoPlayer\"]",
+      "count": 2,
+      "files": "xlv3_interactXHome_Update.js"
+    },
+    {
+      "kind": "getByRole",
+      "selector": "getByRole('button', { name: 'Next' })",
+      "count": 2,
+      "files": "xlv1_actions.js"
+    },
+    {
+      "kind": "getByRole",
+      "selector": "getByRole('button', { name: /^(Next|Continue)$/i })",
+      "count": 2,
+      "files": "xlv3_loginX.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"AppTabBar_More_Menu\"]",
+      "count": 1,
+      "files": "xlv3_interactXHome_Update.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"OAuth_Consent_Button\"]",
+      "count": 1,
+      "files": "loginTask.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"primaryColumn\"]",
+      "count": 1,
+      "files": "xlv3_interactXHome_Update.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"SearchBox_Search_Input\"]",
+      "count": 1,
+      "files": "xlv2_gotoProfile.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"settings\"]",
+      "count": 1,
+      "files": "xlv3_interactXHome_Update.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"SideNav_AccountSwitcher_Button\"]",
+      "count": 1,
+      "files": "xlv1_actions.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"socialContext\"]",
+      "count": 1,
+      "files": "xlv1_findTweetInTimeline.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"trend\"]",
+      "count": 1,
+      "files": "xlv3_interactXHome_Update.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"tweet-text-show-more-link\"]",
+      "count": 1,
+      "files": "xlv3_interactXHome_Update.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"tweetTextarea_0_label\"]",
+      "count": 1,
+      "files": "xlv3_reply_tweet.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"TypeaheadUser\"]",
+      "count": 1,
+      "files": "xlv2_gotoProfile.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"UserJoinDate\"]",
+      "count": 1,
+      "files": "xlv1_getXStatus.js"
+    },
+    {
+      "kind": "data-testid",
+      "selector": "[data-testid=\"x\"]",
+      "count": 1,
+      "files": "xlv2_getScreenShot.js"
+    },
+    {
+      "kind": "thuộc tính",
+      "selector": "a[role=\"tab\"][aria-selected=\"false\"]",
+      "count": 1,
+      "files": "xlv3_interactXHome_Update.js"
+    },
+    {
+      "kind": "getByRole",
+      "selector": "getByRole('button', { name: 'Accept all cookies' })",
+      "count": 1,
+      "files": "xlv1_actions.js"
+    },
+    {
+      "kind": "getByRole",
+      "selector": "getByRole('button', { name: 'OK' })",
+      "count": 1,
+      "files": "xlv1_actions.js"
+    },
+    {
+      "kind": "getByRole",
+      "selector": "getByRole('button', { name: /^(Go back|Return to chat list)$/ })",
+      "count": 1,
+      "files": "telv1_loginWeb.js"
+    },
+    {
+      "kind": "getByRole",
+      "selector": "getByRole('button', { name: /^(Log in|Login|Continue)$/i })",
+      "count": 1,
+      "files": "xlv3_loginX.js"
+    },
+    {
+      "kind": "getByRole",
+      "selector": "getByRole('button', { name: /^(Mute|Unmute)$/i })",
+      "count": 1,
+      "files": "xlv3_interactXHome_Update.js"
+    },
+    {
+      "kind": "getByRole",
+      "selector": "getByRole('button', { name: /^(Next|Continue|Log in|Login)$/i })",
+      "count": 1,
+      "files": "xlv3_loginX.js"
+    },
+    {
+      "kind": "getByRole",
+      "selector": "getByRole('button', { name: /^Log Out$/ })",
+      "count": 1,
+      "files": "telv1_loginWeb.js"
+    },
+    {
+      "kind": "getByRole",
+      "selector": "getByRole('button', { name: /^More options$/ })",
+      "count": 1,
+      "files": "telv1_loginWeb.js"
+    },
+    {
+      "kind": "getByRole",
+      "selector": "getByRole('button', { name: /^next$/i })",
+      "count": 1,
+      "files": "telv1_loginWeb.js"
+    },
+    {
+      "kind": "getByRole",
+      "selector": "getByRole('button', { name: /^Open menu$/ })",
+      "count": 1,
+      "files": "telv1_loginWeb.js"
+    },
+    {
+      "kind": "getByRole",
+      "selector": "getByRole('button', { name: /phone number/i })",
+      "count": 1,
+      "files": "telv1_loginWeb.js"
+    },
+    {
+      "kind": "getByRole",
+      "selector": "getByRole('button', { name: /Phone$/ })",
+      "count": 1,
+      "files": "telv1_loginWeb.js"
+    },
+    {
+      "kind": "getByRole",
+      "selector": "getByRole('menuitem', { name: /^Log Out$/ })",
+      "count": 1,
+      "files": "telv1_loginWeb.js"
+    },
+    {
+      "kind": "getByRole",
+      "selector": "getByRole('menuitem', { name: /^More$/ })",
+      "count": 1,
+      "files": "telv1_loginWeb.js"
+    },
+    {
+      "kind": "getByRole",
+      "selector": "getByRole('menuitem', { name: /^Night Mode$/ })",
+      "count": 1,
+      "files": "telv1_loginWeb.js"
+    },
+    {
+      "kind": "getByRole",
+      "selector": "getByRole('menuitem', { name: /^Settings$/ })",
+      "count": 1,
+      "files": "telv1_loginWeb.js"
+    },
+    {
+      "kind": "thuộc tính",
+      "selector": "input[autocomplete=\"one-time-code\"]",
+      "count": 1,
+      "files": "xlv3_loginX.js"
+    },
+    {
+      "kind": "thuộc tính",
+      "selector": "input[autocomplete=\"username webauthn\"], input[autocomplete=\"username\"]",
+      "count": 1,
+      "files": "xlv3_loginX.js"
+    },
+    {
+      "kind": "thuộc tính",
+      "selector": "input[name=\"password\"]",
+      "count": 1,
+      "files": "xlv1_actions.js"
+    },
+    {
+      "kind": "thuộc tính",
+      "selector": "input[name=\"text\"]",
+      "count": 1,
+      "files": "xlv1_actions.js"
+    },
+    {
+      "kind": "thuộc tính",
+      "selector": "input[type=\"password\"]",
+      "count": 1,
+      "files": "xlv3_loginX.js"
+    }
+  ]
+}

@@ -249,7 +249,7 @@ const SCRIPT_TEMPLATES = {
 
   regex_match: `const bodyText = await page.locator('body').textContent();\nconst match = bodyText.match(/\\d{3}-\\d{4}/); // example: a phone-number-shaped pattern\nlog('Regex match:', match ? match[0] : 'not found');`,
 
-  totp_code: `// secret is the base32 string a site shows YOU when YOU turn on 2FA for\n// YOUR OWN account -- the same thing behind that QR code. This computes\n// the same 6-digit code your authenticator app would show right now.\nconst { totp } = require('./helpers');\nconst code = totp('JBSWY3DPEHPK3PXP');\nlog('Current 2FA code:', code);`,
+  totp_code: `// secret is the base32 string a site shows YOU when YOU turn on 2FA for\n// YOUR OWN account -- the same thing behind that QR code. This computes\n// the same 6-digit code your authenticator app would show right now.\nconst { totp } = require('common/helpers');\nconst code = totp('JBSWY3DPEHPK3PXP');\nlog('Current 2FA code:', code);`,
 
   // ---------- File & Excel ----------
   file_read: `const fs = require('fs');\nconst content = fs.readFileSync('data/notes.txt', 'utf-8');\nlog('File content:', content);`,
@@ -374,3 +374,42 @@ async function initChromeVersionBanner() {
   document.body.prepend(banner);
 }
 
+
+// -------------------------------------------------------------------
+// Chọn nhiều mục kiểu Windows Explorer -- dùng chung cho Home (thẻ profile), Queue (bảng Run) và danh sách Retry trong Logs,
+// để 3 chỗ thao tác giống hệt nhau.
+//   Bấm            -> chỉ chọn mục đó, mục đó làm MỐC
+//   Ctrl + bấm     -> thêm / bớt đúng mục đó (giữ các mục khác), mục đó làm mốc mới
+//   Shift + bấm    -> chọn ĐÚNG dải từ mốc tới mục vừa bấm (thay lựa chọn cũ); mốc ĐỨNG YÊN -- Shift 3 rồi Shift 5 = dải 1..5
+//   Ctrl+Shift     -> CỘNG dải từ mốc tới mục đó vào lựa chọn đang có
+// orderedIds: thứ tự ĐANG HIỆN trên màn hình (trên -> dưới). Trả về mốc mới.
+// -------------------------------------------------------------------
+function pickRange(orderedIds, a, b) {
+  const from = orderedIds.indexOf(a), to = orderedIds.indexOf(b);
+  if (from === -1 || to === -1) return null;
+  const [lo, hi] = from < to ? [from, to] : [to, from];
+  return orderedIds.slice(lo, hi + 1);
+}
+function applyPickClick(set, orderedIds, id, anchor, ev) {
+  const ctrl = !!(ev && (ev.ctrlKey || ev.metaKey)), shift = !!(ev && ev.shiftKey);
+  if (shift) {
+    const range = anchor ? pickRange(orderedIds, anchor, id) : null;
+    if (range) {
+      if (!ctrl) set.clear();
+      range.forEach((x) => set.add(x));
+      return anchor;                      // mốc giữ nguyên
+    }
+  }
+  if (ctrl) { if (set.has(id)) set.delete(id); else set.add(id); return id; }
+  set.clear(); set.add(id);
+  return id;
+}
+// Ô tick: bấm = bật / tắt đúng mục đó (không bỏ các mục khác); Shift + bấm = cả dải từ mốc tới mục đó theo trạng thái mới của mục vừa bấm.
+function applyPickCheckbox(set, orderedIds, id, anchor, ev) {
+  const on = !set.has(id);
+  const range = ev && ev.shiftKey && anchor ? pickRange(orderedIds, anchor, id) : null;
+  (range || [id]).forEach((x) => { if (on) set.add(x); else set.delete(x); });
+  return range ? anchor : id;
+}
+// Có giữ Ctrl / Shift (kéo khung chọn có phím này = CỘNG vào lựa chọn cũ thay vì chọn mới)
+function pickAdds(ev) { return !!(ev && (ev.ctrlKey || ev.metaKey || ev.shiftKey)); }

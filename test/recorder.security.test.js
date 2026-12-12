@@ -4,12 +4,13 @@
  * lỗ cũ (sửa bước thành code + testRun = chạy code trên máy) không còn. Ghi thao tác trong iframe (cùng / khác tiến trình) vẫn chạy.
  * Chạy: node test/recorder.security.test.js   (PW_CHROMIUM=đường/dẫn/chrome; mặc định /opt/pw-browsers/chromium nếu có)
  */
+require('../scriptsPath'); // require('common/...') trong scripts/ cần dòng này khi chạy ngoài server
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert');
 const { chromium } = require('playwright');
 process.env.PM_NO_CLIPBOARD = '1';
 process.env.PM_REC_OPEN_SHADOW = '1'; // locator thấy nút của giao diện recorder
 const rec = require('../recorder');
-const A = require('../scripts/xlv1_actions');
+const A = require('../scripts/common/xlv1_actions');
 
 const SCRIPTS = path.join(__dirname, '..', 'scripts'), ID = 'test-sec', AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
 const MARK = path.join(os.tmpdir(), `pm-sec-${process.pid}.txt`); // file mà kẻ tấn công cố tạo ra
@@ -69,7 +70,7 @@ const EVIL = (port) => `<!doctype html><html><head><meta charset="utf-8"><script
     await page.evaluate(({ x, y }) => { for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) document.elementFromPoint(x, y).dispatchEvent(new MouseEvent(t, { bubbles: true, composed: true, clientX: x, clientY: y, detail: 1 })); }, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
     await page.waitForTimeout(500);
     assert.ok(await page.locator('.panel').isHidden(), 'click giả mở được bảng ☰');
-    await require('../scripts/helpers').clickVisibly(page, box); await page.waitForTimeout(500);
+    await require('../scripts/common/helpers').clickVisibly(page, box); await page.waitForTimeout(500);
     assert.ok(await page.locator('.panel').isVisible(), 'click thật phải mở được bảng ☰');
     ok('click giả của trang lên giao diện recorder bị bỏ qua, click thật vẫn chạy');
 

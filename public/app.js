@@ -40,7 +40,7 @@ let toastTimer = null;
 // -------------------------------------------------------------------
 // Small toast helper for success/error feedback
 // -------------------------------------------------------------------
-function showToast(message, isError = false) {
+function showToast(message, isError = false, ms = 2600) { // ms: thời gian hiện (mặc định 2.6s)
   toastEl.textContent = message;
   toastEl.hidden = false;
   toastEl.classList.toggle('is-error', isError);
@@ -50,7 +50,7 @@ function showToast(message, isError = false) {
   toastTimer = setTimeout(() => {
     toastEl.classList.remove('is-visible');
     setTimeout(() => (toastEl.hidden = true), 200);
-  }, 2600);
+  }, ms);
 }
 
 // -------------------------------------------------------------------
@@ -109,6 +109,7 @@ const ENGINE_LABELS = {
 const selectedIds = new Set();
 const bulkDeselectBtn = document.getElementById('bulkDeselectBtn');
 const bulkProxyBtn = document.getElementById('bulkProxyBtn');
+const bulkTgProxyBtn = document.getElementById('bulkTgProxyBtn');
 const bulkRenameBtn = document.getElementById('bulkRenameBtn');
 const bulkClearCacheBtn = document.getElementById('bulkClearCacheBtn');
 const bulkDeleteBtn = document.getElementById('bulkDeleteBtn');
@@ -133,6 +134,7 @@ function updateBulkToolbar() {
   const hasSelection = count > 0;
   bulkDeselectBtn.disabled = !hasSelection;
   bulkProxyBtn.disabled = !hasSelection;
+  bulkTgProxyBtn.disabled = !hasSelection;
   bulkRenameBtn.disabled = !hasSelection;
   bulkClearCacheBtn.disabled = !hasSelection;
   bulkDeleteBtn.disabled = !hasSelection;
@@ -145,6 +147,14 @@ function toggleSelection(id) {
   else selectedIds.add(id);
   const card = grid.querySelector(`[data-profile-id="${CSS.escape(id)}"]`);
   if (card) updateCardSelectionVisual(card, id);
+  updateBulkToolbar();
+}
+
+// Mốc cho Shift + bấm (xem applyPickClick trong shared.js) + thứ tự thẻ ĐANG HIỆN trên Home (kể cả khi bật sắp xếp A-Z)
+let pickAnchorId = null;
+const homeOrderedIds = () => [...grid.querySelectorAll('.card')].map((c) => c.dataset.profileId);
+function refreshSelectionVisuals() {
+  grid.querySelectorAll('.card').forEach((card) => updateCardSelectionVisual(card, card.dataset.profileId));
   updateBulkToolbar();
 }
 
@@ -164,6 +174,7 @@ function selectAllProfiles() {
 // Rendering
 // -------------------------------------------------------------------
 async function loadProfiles() {
+  if (grid.querySelector('.tg-input:not([hidden])')) return; // đang sửa đường dẫn Telegram Portable (✎) -- đừng vẽ lại thẻ (mất ô đang gõ)
   const res = await fetch('/api/profiles');
   const profiles = await res.json();
   renderProfiles(profiles);
@@ -224,6 +235,94 @@ function renderProfiles(profiles) {
     grid.appendChild(buildCard(profile));
   }
   updateBulkToolbar();
+  refreshProfileTip(ordered); // lưới vẽ lại mỗi 4s -- bảng thông tin đang mở thì bám sang thẻ mới, không tắt ngang
+}
+
+// -------------------------------------------------------------------
+// Trỏ chuột vào ô Fingerprint của thẻ -> bảng nổi hiện ĐỦ thông tin profile đó (proxy đầy đủ, fingerprint chi tiết, Telegram, folder...).
+// Chỉ đọc dữ liệu đã có từ /api/profiles, không gọi thêm gì.
+// -------------------------------------------------------------------
+const profileTip = document.createElement('div');
+profileTip.className = 'profile-tip';
+profileTip.hidden = true;
+document.body.appendChild(profileTip);
+let tipProfileId = null;
+
+function profileTipHtml(p) {
+  const fp = p.fingerprint || null;
+  const fpOn = Boolean(fp) && !p.fingerprintOff;
+  const proxyFull = p.proxyServer
+    ? `${p.proxyServer}${p.proxyUsername ? ` -- user ${p.proxyUsername}` : ''}${p.proxyPassword ? ` / pass ${p.proxyPassword}` : ''}`
+    : 'Không có (đi IP thật của máy)';
+  const tg = p.tgPortableEff;
+  const tgSrc = !tg ? '' : tg.source === 'excel' ? ` (link theo Excel, cột ${tg.excelCol})` : tg.source === 'manual' ? ' (sửa tay)' : ' (tự nhận theo tên)';
+  const tgProxy = p.tgProxy
+    ? (p.tgProxy.off ? 'TẮT' : `${p.tgProxy.type === 'socks5' ? 'socks5://' : ''}${p.tgProxy.host}:${p.tgProxy.port}${p.tgProxy.user ? ` -- user ${p.tgProxy.user}` : ''} (đặt tay)`)
+    : (p.proxyServer ? 'Theo proxy Brave' : '—');
+  const rows = [
+    ['Tên', p.name], ['ID', p.id], ['Trạng thái', p.running ? 'đang chạy' : 'đã tắt'],
+    ['Viewport', `${p.viewportWidth}×${p.viewportHeight}`], ['Locale', p.locale], ['Timezone', p.timezoneId],
+    ['Proxy', proxyFull],
+    ['Engine', ENGINE_LABELS[p.effectiveEngineMode] || p.effectiveEngineMode || 'Chromium'],
+    null,
+    ['Fingerprint', fp ? `${fp.label}${fpOn ? '' : ' (ĐANG TẮT)'}` : 'Không có (bấm ↻ để tạo)'],
+  ];
+  if (fp) rows.push(
+    ['Hệ điều hành', `${fp.platform || '-'}${fp.hostPlatform ? ` (máy chạy: ${fp.hostPlatform})` : ''}`],
+    ['CPU / RAM', `${fp.hardwareConcurrency ?? '-'} nhân / ${fp.deviceMemory ?? '-'} GB${fp.deviceMemory > 8 ? ' (web thấy 8 -- trình duyệt chỉ báo tối đa 8)' : ''}`],
+    ...(fp.display ? [
+      ['Loại máy', fp.display.device === 'laptop' ? 'Laptop' : fp.display.device === 'mac' ? 'Mac' : 'PC để bàn'],
+      ['Màn hình', `${fp.display.physWidth}×${fp.display.physHeight} vật lý · Scale ${Math.round(fp.display.dpr * 100)}% → ${fp.display.width}×${fp.display.height} (DPR ${fp.display.dpr})`],
+      ['Taskbar', fp.display.taskbar ? `${fp.display.taskbar}px → vùng dùng được ${fp.display.availWidth}×${fp.display.availHeight}` : 'tự ẩn'],
+      ['Cửa sổ', `trong ${fp.display.viewportWidth}×${fp.display.viewportHeight}, ngoài ${fp.display.viewportWidth + 16}×${fp.display.viewportHeight + 134}, tại (${fp.display.winX}, ${fp.display.winY})`],
+    ] : [['Màn hình', `${fp.screenWidth && fp.screenHeight ? `${fp.screenWidth}×${fp.screenHeight}` : 'đoán theo viewport (profile cũ)'} · DPR ${fp.deviceScaleFactor ?? '-'}`]]),
+    ['WebGL vendor', fp.webglVendor || '-'], ['WebGL renderer', fp.webglRenderer || '-'],
+    ['Font', fp.fonts && fp.fonts.length ? `${fp.fonts.length} font: ${fp.fonts.join(', ')}` : '-'],
+    ['Seed nhiễu', `canvas ${fp.canvasNoiseSeed ?? '-'} · audio ${fp.audioNoiseSeed ?? '-'} · media ${fp.mediaDeviceSeed ?? '-'}`],
+    ['Vị trí', fp.geolocation ? `${fp.geolocation.latitude}, ${fp.geolocation.longitude}` : 'theo IP / không giả'],
+    ['Tầng tắt', (p.fpOffLayers || []).length ? p.fpOffLayers.join(', ') : '—'],
+    ['Tầng bật thêm', (p.fpOnLayers || []).length ? p.fpOnLayers.join(', ') : '—'],
+  );
+  rows.push(
+    ['User-Agent', p.userAgent || 'theo trình duyệt'],
+    null,
+    ['Telegram', tg ? `${tg.dir}${tgSrc}${tg.exists ? '' : ' ⚠ không thấy folder'}` : 'Chưa gắn'],
+    ['Tele proxy', tgProxy],
+    ['Ext ngẫu nhiên', p.randomExtensions == null ? 'chưa bốc (bốc ở lần mở tới)' : p.randomExtensions.length ? p.randomExtensions.join(', ') : 'không có cái nào'],
+    ['Folder profile', p.dataPath || '-'],
+    ['Tạo lúc', p.createdAt ? new Date(p.createdAt).toLocaleString('vi-VN') : '-'],
+  );
+  return `<table>${rows.map((r) => (r ? `<tr><th>${escHtml(r[0])}</th><td>${escHtml(r[1] ?? '-')}</td></tr>` : '<tr class="sep"><td colspan="2"></td></tr>')).join('')}</table>`;
+}
+
+function positionProfileTip(anchor) {
+  const r = anchor.getBoundingClientRect(), tw = profileTip.offsetWidth, th = profileTip.offsetHeight, pad = 8;
+  let left = Math.min(Math.max(pad, r.left), window.innerWidth - tw - pad);
+  let top = r.bottom + 6;
+  if (top + th > window.innerHeight - pad) top = Math.max(pad, r.top - th - 6); // hết chỗ phía dưới -> hiện lên trên
+  profileTip.style.left = `${left}px`;
+  profileTip.style.top = `${top}px`;
+}
+
+function showProfileTip(anchor, profile) {
+  tipProfileId = profile.id;
+  profileTip.innerHTML = profileTipHtml(profile);
+  profileTip.hidden = false;
+  positionProfileTip(anchor);
+}
+
+function hideProfileTip() {
+  tipProfileId = null;
+  profileTip.hidden = true;
+}
+
+function refreshProfileTip(list) {
+  if (!tipProfileId) return;
+  const p = list.find((x) => x.id === tipProfileId);
+  const card = grid.querySelector(`[data-profile-id="${CSS.escape(tipProfileId)}"]`);
+  const anchor = card && card.querySelector('.fp-info');
+  if (!p || !anchor || !anchor.matches(':hover')) { hideProfileTip(); return; }
+  showProfileTip(anchor, p);
 }
 
 function buildCard(profile) {
@@ -244,12 +343,27 @@ function buildCard(profile) {
   setMetaValue(card.querySelector('.meta-viewport'), `${profile.viewportWidth}\u00d7${profile.viewportHeight}`);
   setMetaValue(card.querySelector('.meta-locale'), profile.locale);
   setMetaValue(card.querySelector('.meta-timezone'), profile.timezoneId);
-  setMetaValue(card.querySelector('.meta-proxy'), profile.proxyServer ? 'configured' : '\u2014');
+  // Proxy: hi\u1ec7n th\u1eb3ng host:port (b\u1ecf http:// cho g\u1ecdn; socks5:// gi\u1eef l\u1ea1i \u0111\u1ec3 bi\u1ebft lo\u1ea1i) + user, thay cho ch\u1eef "configured" c\u0169.
+  const proxyShort = profile.proxyServer
+    ? `${profile.proxyServer.replace(/^http:\/\//i, '').replace(/\/+$/, '')}${profile.proxyUsername ? ` \u00b7 ${profile.proxyUsername}` : ''}`
+    : '\u2014';
+  setMetaValue(card.querySelector('.meta-proxy'), proxyShort);
   setMetaValue(card.querySelector('.meta-engine'), ENGINE_LABELS[profile.effectiveEngineMode] || 'Chromium');
 
   const fingerprintEl = card.querySelector('.meta-fingerprint'), fpOn = Boolean(profile.fingerprint) && !profile.fingerprintOff;
   setMetaValue(fingerprintEl, profile.fingerprint ? `${profile.fingerprint.label}${fpOn ? '' : ' (đang tắt)'}` : 'off');
   fingerprintEl.classList.toggle('is-spoofed', fpOn);
+  fingerprintEl.removeAttribute('title'); // đã có bảng thông tin đầy đủ khi trỏ chuột (bên dưới) -- bỏ tooltip mặc định để không hiện chồng 2 cái
+  // Dòng tóm tắt ngắn dưới tên GPU: hệ điều hành · số nhân · RAM · tỉ lệ màn hình
+  const fp = profile.fingerprint;
+  card.querySelector('.meta-fp-sub').textContent = fp
+    ? [fp.platform, fp.hardwareConcurrency && `${fp.hardwareConcurrency} nhân`, fp.deviceMemory && `${fp.deviceMemory} GB`,
+      fp.display ? `${fp.display.width}×${fp.display.height} @${fp.display.dpr}` : fp.deviceScaleFactor && `DPR ${fp.deviceScaleFactor}`].filter(Boolean).join(' · ')
+    : '';
+  // Chỉ trỏ vào biểu tượng (i) cuối dòng Fingerprint mới hiện bảng thông tin -- trỏ cả ô thì bảng che mất nút ON/OFF và 🧬
+  const fpInfo = card.querySelector('.fp-info');
+  fpInfo.addEventListener('mouseenter', () => showProfileTip(fpInfo, profile));
+  fpInfo.addEventListener('mouseleave', hideProfileTip);
   // Nút bật / tắt fingerprint: chỉ đổi cờ, dữ liệu fingerprint giữ nguyên (bật lại là đúng bộ cũ). Chưa có fingerprint thì ẩn (bấm ↻ để tạo)
   const fpBtn = card.querySelector('.fp-toggle');
   fpBtn.hidden = !profile.fingerprint;
@@ -285,8 +399,13 @@ function buildCard(profile) {
   const folderBtn = card.querySelector('.btn-folder');
   folderBtn.title = `Mở folder của profile: ${profile.dataPath || ''}`;
   folderBtn.addEventListener('click', () => openProfileFolder(profile.id));
+  setupTgRow(card, profile);
   card.querySelector('.btn-icon-danger').addEventListener('click', () => deleteProfile(profile.id, profile.name));
-  card.querySelector('.card-select').addEventListener('change', () => toggleSelection(profile.id));
+  // click (không phải change) để đọc được phím Shift: bấm ô tick = bật/tắt đúng thẻ này, Shift = cả dải từ mốc
+  card.querySelector('.card-select').addEventListener('click', (e) => {
+    pickAnchorId = applyPickCheckbox(selectedIds, homeOrderedIds(), profile.id, pickAnchorId, e);
+    refreshSelectionVisuals();
+  });
 
   return node;
 }
@@ -313,6 +432,74 @@ async function openProfileFolder(id) {
   } catch (err) {
     showToast(err.message, true);
   }
+}
+
+// Dòng ✈ ở thẻ profile: ✈ mở Telegram Portable gắn với profile, bên cạnh là đường dẫn folder Portable. ✎ -> ô sửa đường dẫn, nút đổi thành ✓
+// (bấm ✓ / Enter = lưu, Esc = huỷ). Để trống rồi ✓ = bỏ gắn, quay về tự nhận theo số cuối tên (Brave_P_X -> Portable X).
+function setupTgRow(card, profile) {
+  const tg = profile.tgPortableEff;
+  const pathEl = card.querySelector('.tg-path'), input = card.querySelector('.tg-input'), editBtn = card.querySelector('.btn-tg-edit');
+  pathEl.textContent = tg ? `‎${tg.dir}‎` : 'Chưa gắn Telegram Portable'; // LRM: giữ đúng thứ tự dấu \ khi CSS rtl cắt bớt phần đầu (thấy được đuôi ...\2)
+  const srcNote = !tg ? '' : tg.source === 'excel' ? `\n(link theo Excel, cột ${tg.excelCol})` : tg.source === 'manual' ? '\n(sửa tay bằng ✎)' : '\n(tự nhận theo số cuối tên profile)';
+  pathEl.title = tg ? `${tg.dir}${srcNote}${tg.exists ? '' : '\n⚠ KHÔNG thấy Telegram Portable ở đường dẫn này'}${tg.dup ? '\n⚠ Có profile KHÁC cũng trỏ vào folder này (dùng chung 1 account Telegram)' : ''}` : 'Bấm ✎ để nhập đường dẫn folder Portable';
+  pathEl.classList.toggle('is-missing', !tg || !tg.exists || !!tg.dup);
+  if (tg && tg.source === 'excel') { // Excel thắng ✎ -- sửa ở đây cũng không có tác dụng, nên khoá nút
+    editBtn.disabled = true;
+    editBtn.title = `Đang link theo Excel (cột ${tg.excelCol}) -- sửa trong file Excel rồi import lại ở trang editor`;
+  }
+  card.querySelector('.btn-tg').addEventListener('click', () => openTelegramPortable(profile));
+  card.querySelector('.btn-tg-ip').addEventListener('click', (e) => checkTelegramIp(profile, e.currentTarget));
+  const setEditing = (on) => {
+    pathEl.hidden = on; input.hidden = !on;
+    editBtn.innerHTML = on ? '&#10003;' : '&#9998;';
+    editBtn.title = on ? 'Lưu đường dẫn' : 'Sửa đường dẫn Telegram Portable';
+    editBtn.classList.toggle('is-save', on);
+    if (on) { input.value = tg ? tg.dir : ''; input.focus(); input.select(); }
+  };
+  const save = async () => {
+    try {
+      const res = await fetch(`/api/profiles/${profile.id}/telegram-dir`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dir: input.value.trim() }) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Không lưu được');
+      showToast(`"${profile.name}" -> ${data.tg ? data.tg.dir : 'bỏ gắn Telegram Portable'}`);
+      setEditing(false);
+      loadProfiles();
+    } catch (err) { showToast(err.message, true); input.focus(); }
+  };
+  editBtn.addEventListener('click', () => (input.hidden ? setEditing(true) : save()));
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); else if (e.key === 'Escape') { setEditing(false); loadProfiles(); } });
+}
+async function openTelegramPortable(profile) {
+  try {
+    const res = await fetch(`/api/profiles/${profile.id}/telegram`, { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Không mở được Telegram Portable');
+    showToast(data.alreadyRunning ? `Telegram Portable đang mở -- đã đưa cửa sổ lên trước (${data.dir})` : `Đang mở Telegram Portable: ${data.dir}`);
+  } catch (err) { showToast(err.message, true); }
+}
+
+// 🌐: đo IP mà Telegram Portable của profile đang ra ngoài (server đi đúng đường cầu nối / proxy của Telegram, hỏi ipinfo.io)
+async function checkTelegramIp(profile, btn) {
+  btn.disabled = true;
+  showToast(`Đang đo IP Telegram Portable của "${profile.name}"...`, false, 40000);
+  const ipText = (m) => (m.error ? `KHÔNG đo được (${m.error})` : `IP ${m.ip}${[m.city, m.country].filter(Boolean).length ? ` (${[m.city, m.country].filter(Boolean).join(', ')})` : ''}${m.org ? ` · ${m.org}` : ''}`);
+  try {
+    const res = await fetch(`/api/profiles/${profile.id}/tg-ip`, { method: 'POST' });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || 'Không đo được IP');
+    let msg = `Telegram Portable ${d.folder} ĐANG ra ngoài bằng ${ipText(d.actual)} · qua ${d.actual.route}`;
+    let bad = !!d.actual.error;
+    if (!d.running) msg += ' · Telegram đang TẮT (đây là IP nó sẽ dùng khi mở)';
+    else if (d.conns && d.conns.direct.length) { bad = true; msg += ` · ⚠ LỘ IP: Telegram có kết nối thẳng ra ngoài ${d.conns.direct.join(', ')}`; }
+    else if (d.conns) msg += ` · Telegram đang mở: ${d.conns.local.length ? `${d.conns.local.length} kết nối tới ${[...new Set(d.conns.local)].join(', ')}` : 'chưa có kết nối nào'}, không có kết nối thẳng ra ngoài`;
+    if (d.bridgeHealth && d.bridgeHealth.streak >= 3) { bad = true; msg += ` · ⚠ Cầu nối: proxy phía sau lỗi ${d.bridgeHealth.streak} lần liên tiếp (${d.bridgeHealth.lastErr}) -- Telegram có thể đang mất mạng`; }
+    if (d.mismatch) {
+      bad = true;
+      msg += ` ⚠ LỆCH: proxy trong Telegram khác proxy đã lưu cho profile (${d.saved.route} -> ${ipText(d.saved)}). Bấm ✈ / chạy script sẽ ĐÓNG Telegram và ghi lại theo proxy đã lưu -- muốn đổi thì dùng "Change Tele proxy…".`;
+    }
+    showToast(msg, bad, 20000);
+  } catch (err) { showToast(err.message, true, 8000); }
+  finally { btn.disabled = false; }
 }
 
 // ---- Bảng 🧬: bật / tắt từng tầng fingerprint của 1 profile + 🔍 mở trang kiểm tra (fp-check.html) trong profile đang chạy
@@ -472,6 +659,8 @@ let isDragging = false;
 let dragStartX = 0; // document-relative (page) coordinates
 let dragStartY = 0;
 let dragStartedOnCard = null;
+let dragMods = null;      // phím Ctrl / Shift lúc nhấn chuột
+let dragCleared = false;  // kéo khung KHÔNG giữ phím -> bỏ lựa chọn cũ đúng 1 lần khi chuột bắt đầu di
 let lastClientX = 0; // last known viewport-relative mouse position
 let lastClientY = 0;
 let autoScrollRAF = null;
@@ -535,9 +724,11 @@ function autoScrollTick() {
 
 grid.addEventListener('mousedown', (e) => {
   if (e.button !== 0) return; // left button only
-  if (e.target.closest('.card-actions, .btn-folder, .fp-toggle, .fp-layers') || e.target.classList.contains('card-select')) return; // let buttons/checkbox handle their own clicks
+  if (e.target.closest('.card-actions, .btn-folder, .fp-toggle, .fp-layers, .tg-row') || e.target.classList.contains('card-select')) return; // let buttons/checkbox handle their own clicks
 
-  if (!e.shiftKey) clearSelection(); // fresh drag replaces the old selection unless Shift extends it
+  // Chưa bỏ chọn ở đây: bấm thường / Ctrl / Shift xử lý lúc nhả chuột; kéo khung không giữ phím mới bỏ lựa chọn cũ (lúc bắt đầu kéo)
+  dragMods = { ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey };
+  dragCleared = false;
 
   isDragging = true;
   dragStartX = e.pageX;
@@ -557,6 +748,7 @@ document.addEventListener('mousemove', (e) => {
   if (!isDragging) return;
   lastClientX = e.clientX;
   lastClientY = e.clientY;
+  if (!dragCleared && !pickAdds(dragMods) && Math.hypot(e.pageX - dragStartX, e.pageY - dragStartY) >= 4) { dragCleared = true; clearSelection(); }
   updateSelectionBoxRect();
   updateDragHoverCards();
 });
@@ -569,8 +761,11 @@ document.addEventListener('mouseup', (e) => {
   const dragDistance = Math.hypot(e.pageX - dragStartX, e.pageY - dragStartY);
 
   if (dragDistance < 4) {
-    // barely moved -- a click, not a drag. Toggle whatever card it landed on, if any.
-    if (dragStartedOnCard) toggleSelection(dragStartedOnCard.dataset.profileId);
+    // barely moved -- a click, not a drag. Bấm thẻ: kiểu Explorer (thường / Ctrl / Shift); bấm chỗ trống không giữ phím = bỏ chọn hết
+    if (dragStartedOnCard) {
+      pickAnchorId = applyPickClick(selectedIds, homeOrderedIds(), dragStartedOnCard.dataset.profileId, pickAnchorId, dragMods);
+      refreshSelectionVisuals();
+    } else if (!pickAdds(dragMods)) clearSelection();
   } else {
     grid.querySelectorAll('.card.is-drag-hover').forEach((card) => {
       selectedIds.add(card.dataset.profileId);
@@ -604,19 +799,40 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     selectAllProfiles();
   }
+  // Esc = bỏ chọn hết (chỉ khi không gõ chữ và không có bảng nào đang mở)
+  if (e.key === 'Escape' && selectedIds.size && !isTypingTarget(document.activeElement) && overlay.hidden) clearSelection();
 });
 
 // -------------------------------------------------------------------
 // Create-profile panel
 // -------------------------------------------------------------------
 function closeAllPanelsInstantly(except) {
-  for (const p of [createPanel, bulkCreatePanel, bulkProxyPanel, bulkRenamePanel, suspendedPanel, importPanel, settingsPanel, extensionsPanel, document.getElementById('fpPanel')]) {
+  for (const p of [createPanel, bulkCreatePanel, bulkProxyPanel, document.getElementById('bulkTgProxyPanel'), bulkRenamePanel, suspendedPanel, importPanel, settingsPanel, extensionsPanel, document.getElementById('fpPanel')]) {
     if (p !== except) {
       p.classList.remove('is-open', 'is-fullscreen');
       p.hidden = true;
     }
   }
 }
+
+// Fingerprint bật -> server lấy viewport theo bộ màn hình tự sinh (syncViewportToDisplay), ô Viewport bị bỏ qua nên ẩn đi
+// cho khỏi hiểu nhầm; bỏ tick thì ô đó mới có tác dụng nên hiện lại. Dùng cho cả form Create và Bulk create.
+function wireFingerprintToggle(form) {
+  const box = form.querySelector('input[name="autoFingerprint"]');
+  const sync = () => {
+    form.querySelectorAll('[data-fp-off-only]').forEach((el) => { el.hidden = box.checked; });
+    form.querySelectorAll('[data-fp-on-only]').forEach((el) => { el.hidden = !box.checked; });
+  };
+  box.addEventListener('change', sync);
+  // sự kiện reset chạy TRƯỚC khi form trả giá trị mặc định -> đồng bộ ở lượt sau; gập luôn mục "Nâng cao"
+  form.addEventListener('reset', () => setTimeout(() => {
+    sync();
+    form.querySelectorAll('details.advanced-box').forEach((d) => { d.open = false; });
+  }, 0));
+  sync();
+}
+wireFingerprintToggle(createForm);
+wireFingerprintToggle(document.getElementById('bulkCreateForm'));
 
 function openCreatePanel() {
   closeAllPanelsInstantly(createPanel);
@@ -760,7 +976,8 @@ createForm.addEventListener('submit', async (e) => {
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Could not create profile');
-    showToast(`Profile "${data.name}" created`);
+    if (data.localeDetectionError) showToast(`Profile "${data.name}" created -- nhưng không lấy được locale/timezone theo proxy (${data.localeDetectionError}), dùng giá trị đã gõ`, true);
+    else showToast(`Profile "${data.name}" created${data.localeFromProxy ? ` -- locale ${data.locale}, ${data.timezoneId} theo IP proxy` : ''}`);
     closeCreatePanel();
     loadProfiles();
   } catch (err) {
@@ -795,8 +1012,27 @@ bulkUseIpTimezoneCheckbox.addEventListener('change', () => {
 // degrades to whatever Locale/Timezone are typed above if it fails,
 // rather than blocking the batch.
 
+// Ô "Số đầu" / "Số cuối" (thay cho Starting number + Count cũ): server vẫn nhận startNumber + count, count = cuối - đầu + 1.
+const bulkPrefixInput = document.getElementById('bulkPrefixInput');
+const bulkStartInput = document.getElementById('bulkStartInput');
+const bulkEndInput = document.getElementById('bulkEndInput');
+const bulkRangePreview = document.getElementById('bulkRangePreview');
+function bulkRange() {
+  const start = parseInt(bulkStartInput.value, 10), end = parseInt(bulkEndInput.value, 10);
+  if (!Number.isInteger(start) || !Number.isInteger(end)) return { error: 'Nhập đủ số đầu và số cuối' };
+  if (end < start) return { error: `Số cuối (${end}) phải lớn hơn hoặc bằng số đầu (${start})` };
+  return { start, end, count: end - start + 1 };
+}
+function renderBulkRangePreview() {
+  const r = bulkRange(), prefix = bulkPrefixInput.value;
+  bulkRangePreview.classList.toggle('is-error', Boolean(r.error));
+  bulkRangePreview.textContent = r.error || `Sẽ tạo ${r.count} profile: "${prefix}${r.start}"${r.count > 1 ? ` → "${prefix}${r.end}"` : ''}`;
+}
+[bulkPrefixInput, bulkStartInput, bulkEndInput].forEach((el) => el.addEventListener('input', renderBulkRangePreview));
+
 function openBulkCreatePanel() {
   closeAllPanelsInstantly(bulkCreatePanel);
+  renderBulkRangePreview();
   overlay.hidden = false;
   bulkCreatePanel.hidden = false;
   requestAnimationFrame(() => bulkCreatePanel.classList.add('is-open'));
@@ -808,6 +1044,7 @@ function closeBulkCreatePanel() {
     overlay.hidden = true;
     bulkCreatePanel.hidden = true;
     bulkCreateForm.reset();
+    bulkIpTimezoneFields.hidden = !bulkUseIpTimezoneCheckbox.checked; // reset() trả ô tick về mặc định (bật) -- đồng bộ lại phần ô proxy thử
     bulkExecutablePathField.hidden = bulkEngineModeSelect.value !== 'custom';
   }, 220);
 }
@@ -823,6 +1060,11 @@ bulkEngineModeSelect.addEventListener('change', () => {
 bulkCreateForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const body = Object.fromEntries(new FormData(bulkCreateForm).entries());
+  const range = bulkRange();
+  if (range.error) { showToast(range.error, true); return; }
+  body.startNumber = range.start;
+  body.count = range.count;
+  delete body.endNumber;
   const submitBtn = document.getElementById('bulkCreateSubmitBtn');
 
   submitBtn.disabled = true;
@@ -926,6 +1168,28 @@ const bulkProxyPanel = document.getElementById('bulkProxyPanel');
 const proxyTargetList = document.getElementById('proxyTargetList');
 const bulkProxyTextarea = document.getElementById('bulkProxyTextarea');
 let proxyTargetIds = [];
+let proxyOrigLines = []; // proxy đang dùng lúc mở bảng, theo đúng thứ tự proxyTargetIds -- để Apply chỉ gửi dòng bị sửa
+const bulkProxyGutter = document.getElementById('bulkProxyGutter');
+
+// Profile -> 1 dòng proxy đúng dạng ô nhập nhận (ngược lại parseProxyLine phía server): http://host:port + user/pass -> host:port:user:pass.
+// Dạng khác (socks5://..., URL có sẵn user:pass) giữ nguyên chuỗi gốc -- server cũng nhận nguyên chuỗi đó.
+function proxyLineOf(p) {
+  if (!p.proxyServer) return '';
+  const m = /^http:\/\/([^/:@]+):(\d+)\/?$/i.exec(p.proxyServer);
+  if (!m) return p.proxyServer;
+  return p.proxyUsername || p.proxyPassword ? `${m[1]}:${m[2]}:${p.proxyUsername || ''}:${p.proxyPassword || ''}` : `${m[1]}:${m[2]}`;
+}
+
+// Cột số dòng kiểu Notepad bên trái ô nhập: số dòng = số thứ tự profile ở danh sách trên. Dòng vượt quá số profile tô đỏ (sẽ bị bỏ).
+function renderProxyGutter() {
+  const n = Math.max(bulkProxyTextarea.value.split('\n').length, proxyTargetIds.length, 1);
+  let html = '';
+  for (let i = 1; i <= n; i++) html += `<div class="${i > proxyTargetIds.length ? 'is-extra' : ''}">${i}</div>`;
+  bulkProxyGutter.innerHTML = html;
+  bulkProxyGutter.scrollTop = bulkProxyTextarea.scrollTop;
+}
+bulkProxyTextarea.addEventListener('input', renderProxyGutter);
+bulkProxyTextarea.addEventListener('scroll', () => { bulkProxyGutter.scrollTop = bulkProxyTextarea.scrollTop; });
 
 function openBulkProxyPanel() {
   if (selectedIds.size === 0) return;
@@ -944,7 +1208,10 @@ function openBulkProxyPanel() {
       return `<div class="proxy-target-row"><span class="proxy-target-index">${i + 1}.</span><span class="proxy-target-name">${p.name}</span><span class="proxy-target-current" title="Proxy hiện tại">${current}</span></div>`;
     })
     .join('');
-  bulkProxyTextarea.value = '';
+  // Điền sẵn proxy ĐANG DÙNG (đủ host:port:user:pass, đúng dạng ô này nhận) -- mỗi dòng ứng với profile cùng số thứ tự ở danh sách trên.
+  proxyOrigLines = targets.map(proxyLineOf);
+  bulkProxyTextarea.value = proxyOrigLines.join('\n');
+  renderProxyGutter();
 
   overlay.hidden = false;
   bulkProxyPanel.hidden = false;
@@ -967,6 +1234,16 @@ document.getElementById('applyBulkProxyBtn').addEventListener('click', async () 
   // A pasted list often has a trailing blank line -- drop extras from the
   // end rather than force an exact-length paste for one stray newline.
   while (lines.length > proxyTargetIds.length && lines[lines.length - 1].trim() === '') lines.pop();
+  if (lines.length !== proxyTargetIds.length) {
+    showToast(`Đang chọn ${proxyTargetIds.length} profile nhưng ô có ${lines.length} dòng -- số dòng phải khớp (xem cột số dòng bên trái)`, true);
+    return;
+  }
+  // Chỉ gửi dòng bị SỬA so với proxy đang dùng lúc mở bảng -- dòng để nguyên không ghi lại, không dò lại locale/timezone
+  // (dò lại từng đổi nhầm múi giờ sang Asia/Bangkok dù proxy không đổi).
+  const changedIdx = lines.map((l, i) => i).filter((i) => lines[i].trim() !== (proxyOrigLines[i] || '').trim());
+  if (!changedIdx.length) { showToast('Chưa sửa dòng nào -- proxy vẫn như cũ', true); return; }
+  const sendIds = changedIdx.map((i) => proxyTargetIds[i]);
+  const sendLines = changedIdx.map((i) => lines[i]);
 
   // This now also resyncs locale/timezone per profile by default (server-
   // side, see /api/profiles/bulk-proxy) -- each check launches a real
@@ -976,13 +1253,13 @@ document.getElementById('applyBulkProxyBtn').addEventListener('click', async () 
   const applyBtn = document.getElementById('applyBulkProxyBtn');
   const originalLabel = applyBtn.textContent;
   applyBtn.disabled = true;
-  applyBtn.textContent = `Applying & resyncing locale… (${proxyTargetIds.length} profile${proxyTargetIds.length === 1 ? '' : 's'})`;
+  applyBtn.textContent = `Applying & resyncing locale… (${sendIds.length} profile${sendIds.length === 1 ? '' : 's'})`;
 
   try {
     const res = await fetch('/api/profiles/bulk-proxy', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ids: proxyTargetIds, proxies: lines }),
+      body: JSON.stringify({ ids: sendIds, proxies: sendLines }),
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Could not update proxies');
@@ -1007,6 +1284,108 @@ document.getElementById('applyBulkProxyBtn').addEventListener('click', async () 
     applyBtn.disabled = false;
     applyBtn.textContent = originalLabel;
   }
+});
+
+// -------------------------------------------------------------------
+// Proxy cho Telegram Portable -- các profile đang chọn (đúng thứ tự trên Home), mỗi hàng = Portable gắn với profile đó.
+// Dán nhiều dòng vào 1 ô -> rải xuống các hàng dưới (như dán cột trong Excel). Save -> POST /api/profiles/bulk-tg-proxy:
+// server lưu proxy vào profile (làm "proxy đúng" cho lần kiểm tra trước mọi thao tác với Portable) rồi ghi vào config Telegram.
+// -------------------------------------------------------------------
+const bulkTgProxyPanel = document.getElementById('bulkTgProxyPanel');
+const tgpRows = document.getElementById('tgpRows');
+const tgpSummary = document.getElementById('tgpSummary');
+const saveBulkTgProxyBtn = document.getElementById('saveBulkTgProxyBtn');
+let tgpData = null;
+
+function tgpInputs() { return [...tgpRows.querySelectorAll('.tgp-input')]; }
+function tgpRenderRows() {
+  const srcLabel = { manual: 'đã dán', brave: 'theo proxy Brave', off: 'tắt', none: 'chưa có', bad: 'lỗi' };
+  tgpRows.innerHTML = tgpData.rows.map((r, i) => {
+    const bad = r.error || !r.exists || r.dup;
+    const why = r.error || (!r.dir ? 'chưa gắn Portable' : !r.exists ? 'không thấy Portable' : r.dup ? 'trùng Portable với profile khác' : '');
+    const state = r.match === true ? '<span class="tgp-ok" title="Đúng config">✓</span>' : r.match === false ? '<span class="tgp-bad" title="Lệch với config">≠</span>' : '';
+    return `<tr class="${bad ? 'is-bad' : ''}" data-i="${i}">
+      <td class="tgp-idx">${i + 1}</td>
+      <td class="tgp-name" title="${escHtml(r.name)}">${escHtml(r.name || r.id)}</td>
+      <td class="tgp-folder" title="${escHtml(r.dir)}">${escHtml(r.folder || '-')}${why ? `<div class="tgp-why">⚠ ${escHtml(why)}</div>` : ''}</td>
+      <td class="tgp-current">${state} ${escHtml(r.current || '-')}<div class="tgp-src">config: ${escHtml(srcLabel[r.source] || '-')}${r.expected && r.source !== 'none' ? ` -- ${escHtml(r.expected)}` : ''}</div></td>
+      <td><input type="text" class="tgp-input" spellcheck="false" placeholder="host:port:user:pass" value="${escHtml(r.line || '')}" data-orig="${escHtml(r.line || '')}" ${bad ? 'disabled' : ''}></td>
+      <td class="tgp-result"></td>
+    </tr>`;
+  }).join('');
+  tgpInputs().forEach((inp, i) => {
+    inp.addEventListener('paste', (e) => {
+      const text = (e.clipboardData || window.clipboardData).getData('text');
+      const lines = text.replace(/\r/g, '').split('\n');
+      while (lines.length > 1 && lines[lines.length - 1].trim() === '') lines.pop();
+      if (lines.length < 2) return; // 1 dòng -> dán bình thường
+      e.preventDefault();
+      const all = tgpInputs();
+      let row = i, extra = 0;
+      for (const line of lines) {
+        while (row < all.length && all[row].disabled) row++; // hàng lỗi bị khoá -> bỏ qua, dán tiếp xuống hàng sau
+        if (row >= all.length) { extra++; continue; }
+        all[row].value = line.trim(); row++;
+      }
+      if (extra) showToast(`Dán thừa ${extra} dòng so với số hàng còn lại -- các dòng đó KHÔNG được dùng`, true);
+    });
+  });
+}
+async function openBulkTgProxyPanel() {
+  if (selectedIds.size === 0) return;
+  closeAllPanelsInstantly(bulkTgProxyPanel);
+  const ids = lastProfiles.filter((p) => selectedIds.has(p.id)).map((p) => p.id); // thứ tự trên Home
+  tgpRows.innerHTML = '<tr><td colspan="6" class="muted">Đang đọc proxy của các Portable…</td></tr>';
+  tgpSummary.textContent = '';
+  overlay.hidden = false;
+  bulkTgProxyPanel.hidden = false;
+  requestAnimationFrame(() => bulkTgProxyPanel.classList.add('is-open'));
+  try {
+    const res = await fetch('/api/tg-proxy/status', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids }) });
+    tgpData = await res.json();
+    if (!res.ok) throw new Error(tgpData.error || 'Không đọc được');
+    const usable = tgpData.rows.filter((r) => !r.error && r.exists && !r.dup).length;
+    tgpSummary.textContent = `Thư mục ${tgpData.root} có ${tgpData.portableCount} Telegram Portable (${tgpData.portableFolders.join(', ') || '-'}). Đang chọn ${tgpData.rows.length} profile -- ${usable} hàng đổi được.`;
+    tgpRenderRows();
+    const first = tgpInputs().find((x) => !x.disabled);
+    if (first) first.focus();
+  } catch (err) { tgpRows.innerHTML = `<tr><td colspan="6" class="tgp-bad">${escHtml(err.message)}</td></tr>`; }
+}
+function closeBulkTgProxyPanel() {
+  bulkTgProxyPanel.classList.remove('is-open');
+  setTimeout(() => { overlay.hidden = true; bulkTgProxyPanel.hidden = true; }, 220);
+}
+bulkTgProxyBtn.addEventListener('click', openBulkTgProxyPanel);
+document.getElementById('closeBulkTgProxyBtn').addEventListener('click', closeBulkTgProxyPanel);
+saveBulkTgProxyBtn.addEventListener('click', async () => {
+  if (!tgpData) return;
+  const inputs = tgpInputs();
+  // Ô đã điền sẵn proxy đang dùng -- chỉ gửi ô bị SỬA (khác giá trị điền sẵn). Ô để nguyên không gửi -> giữ đúng chế độ cũ
+  // (VD đang "theo proxy Brave" thì vẫn theo Brave, không bị chốt cứng thành proxy tay).
+  const items = tgpData.rows.map((r, i) => {
+    const inp = inputs[i];
+    const v = inp && !inp.disabled ? inp.value.trim() : '';
+    return { id: r.id, line: v && v !== (inp.dataset.orig || '').trim() ? v : '' };
+  }).filter((x) => x.line);
+  if (!items.length) { showToast('Chưa sửa ô proxy nào -- tất cả vẫn như cũ', true); return; }
+  saveBulkTgProxyBtn.disabled = true;
+  const label = saveBulkTgProxyBtn.textContent;
+  saveBulkTgProxyBtn.textContent = `Đang đổi proxy ${items.length} Portable…`;
+  try {
+    const res = await fetch('/api/profiles/bulk-tg-proxy', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Không lưu được');
+    let ok = 0, bad = 0;
+    for (const r of data.results) {
+      const i = tgpData.rows.findIndex((x) => x.id === r.id);
+      const cell = tgpRows.querySelector(`tr[data-i="${i}"] .tgp-result`);
+      if (!cell || r.skipped) continue;
+      if (r.ok) { ok++; if (inputs[i]) inputs[i].dataset.orig = inputs[i].value.trim(); cell.innerHTML = `<span class="tgp-ok">✓</span> ${r.changed ? (r.reopened ? 'đã đổi, đã mở lại' : 'đã đổi') : 'đã đúng sẵn'}`; }
+      else { bad++; cell.innerHTML = `<span class="tgp-bad">✗ ${escHtml(r.error)}</span>`; }
+    }
+    showToast(`Tele proxy: ${ok} Portable xong${bad ? `, ${bad} lỗi (xem cột Kết quả)` : ''}`, bad > 0);
+  } catch (err) { showToast(err.message, true); }
+  finally { saveBulkTgProxyBtn.disabled = false; saveBulkTgProxyBtn.textContent = label; }
 });
 
 // -------------------------------------------------------------------
@@ -1315,6 +1694,59 @@ document.getElementById('saveSettingsBtn').addEventListener('click', async () =>
 // -------------------------------------------------------------------
 const extensionsPanel = document.getElementById('extensionsPanel');
 const globalExtensionsInput = document.getElementById('globalExtensionsInput');
+const randomExtensionsInput = document.getElementById('randomExtensionsInput');
+const globalExtensionsReport = document.getElementById('globalExtensionsReport');
+const randomExtensionsReport = document.getElementById('randomExtensionsReport');
+const onDemandExtensionsInput = document.getElementById('onDemandExtensionsInput');
+const onDemandExtensionsReport = document.getElementById('onDemandExtensionsReport');
+
+// Nhãn lộ / vô hình / lỗi sau từng dòng extension (kết quả kiểm tra manifest từ server -- extensions.js)
+const EXT_BADGE = { probe: ['🔴', 'dò được theo ID', 'is-probe'], inject: ['🟠', 'chèn script / sửa trang', 'is-inject'], hidden: ['🟢', 'vô hình', 'is-hidden'] };
+function renderExtReport(el, paths, info, isRandom) {
+  el.innerHTML = paths.map((p) => {
+    const i = info[p];
+    if (!i) return '';
+    const [icon, label, cls] = i.ok ? EXT_BADGE[i.exposure] : ['⛔', 'lỗi -- không nạp', 'is-error'];
+    const title = i.ok ? `${escHtml(i.name)} <span class="ext-ver">${escHtml(i.version)}</span>` : escHtml(p);
+    const meta = i.ok ? [i.id ? `ID ${i.id}` : 'không có ID store', ...(isRandom && i.profiles != null ? [`đang chia cho ${i.profiles} profile`] : [])] : [];
+    const notes = [...(i.traces || []).map((t) => `<li>${escHtml(t)}</li>`), ...(i.warnings || []).map((t) => `<li class="is-warn">⚠ ${escHtml(t)}</li>`), ...(i.errors || []).map((t) => `<li class="is-err">${escHtml(t)}</li>`)];
+    return `<div class="ext-item ${cls}"><div class="ext-head"><span class="ext-badge">${icon} ${label}</span><span class="ext-name">${title}</span></div>${meta.length ? `<div class="ext-meta">${escHtml(meta.join(' · '))}</div>` : ''}${notes.length ? `<ul>${notes.join('')}</ul>` : ''}</div>`;
+  }).join('');
+}
+const splitPaths = (v) => v.split(/[\r\n]+/).map((s) => s.trim()).filter(Boolean);
+let extInspectTimer = null;
+function scheduleExtInspect() {
+  clearTimeout(extInspectTimer);
+  extInspectTimer = setTimeout(async () => {
+    const g = splitPaths(globalExtensionsInput.value);
+    const r = splitPaths(randomExtensionsInput.value);
+    const o = splitPaths(onDemandExtensionsInput.value);
+    try {
+      const res = await fetch('/api/extensions/inspect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paths: [...g, ...r, ...o] }) });
+      const { info } = await res.json();
+      renderExtReport(onDemandExtensionsReport, o, onDemandInfo(info), false);
+      renderExtReport(globalExtensionsReport, g, info, false);
+      renderExtReport(randomExtensionsReport, r, Object.fromEntries(Object.entries(info).map(([k, v]) => [k, { ...v, profiles: lastExtState && lastExtState.info[k] ? lastExtState.info[k].profiles : null }])), true);
+    } catch { /* bỏ qua, lần gõ sau thử lại */ }
+  }, 500);
+}
+let lastExtState = null;
+// Mục "bật khi cần": ngày thường TẮT nên web không thấy -> đổi nhãn cho đúng, giữ lý do lộ khi BẬT để biết
+function onDemandInfo(info) {
+  return Object.fromEntries(Object.entries(info).map(([k, v]) => [k, v.ok ? { ...v, exposure: 'hidden', traces: ['ngày thường TẮT -- web không thấy', ...v.traces.map((t) => 'khi BẬT: ' + t)], warnings: v.warnings.filter((w) => !/captcha/.test(w)).concat(v.id ? [] : ['không có "key" -- không biết ID để tắt, sẽ bị bỏ qua']) } : v]));
+}
+function applyExtState(data) {
+  lastExtState = data;
+  globalExtensionsInput.value = (data.extensionPaths || []).join('\n');
+  randomExtensionsInput.value = (data.randomExtensionPaths || []).join('\n');
+  onDemandExtensionsInput.value = (data.onDemandExtensionPaths || []).join('\n');
+  renderExtReport(onDemandExtensionsReport, data.onDemandExtensionPaths || [], onDemandInfo(data.info || {}), false);
+  renderExtReport(globalExtensionsReport, data.extensionPaths || [], data.info || {}, false);
+  renderExtReport(randomExtensionsReport, data.randomExtensionPaths || [], data.info || {}, true);
+}
+globalExtensionsInput.addEventListener('input', scheduleExtInspect);
+randomExtensionsInput.addEventListener('input', scheduleExtInspect);
+onDemandExtensionsInput.addEventListener('input', scheduleExtInspect);
 
 async function openExtensionsPanel() {
   closeAllPanelsInstantly(extensionsPanel);
@@ -1324,8 +1756,7 @@ async function openExtensionsPanel() {
 
   try {
     const res = await fetch('/api/global-extensions');
-    const data = await res.json();
-    globalExtensionsInput.value = (data.extensionPaths || []).join('\n');
+    applyExtState(await res.json());
   } catch (err) {
     showToast('Could not load current extensions: ' + err.message, true);
   }
@@ -1351,16 +1782,14 @@ document.getElementById('saveExtensionsBtn').addEventListener('click', async () 
     const res = await fetch('/api/global-extensions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ extensionPaths: globalExtensionsInput.value }),
+      body: JSON.stringify({ extensionPaths: globalExtensionsInput.value, randomExtensionPaths: randomExtensionsInput.value, onDemandExtensionPaths: onDemandExtensionsInput.value }),
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Could not save extensions');
-    showToast(
-      data.extensionPaths.length
-        ? `Saved -- ${data.extensionPaths.length} extension folder(s), applies on each profile's next launch`
-        : 'Saved -- no global extension folders set'
-    );
-    closeExtensionsPanel();
+    applyExtState(data);
+    const bad = [...data.extensionPaths, ...data.randomExtensionPaths, ...data.onDemandExtensionPaths].filter((p) => data.info[p] && !data.info[p].ok).length;
+    showToast(`Đã lưu -- ${data.extensionPaths.length} chung, ${data.randomExtensionPaths.length} ngẫu nhiên, ${data.onDemandExtensionPaths.length} bật khi cần${bad ? `, ${bad} dòng LỖI sẽ bị bỏ qua` : ''}. Có hiệu lực ở lần mở profile tiếp theo.`, bad > 0);
+    if (!bad) closeExtensionsPanel();
   } catch (err) {
     showToast(err.message, true);
   } finally {

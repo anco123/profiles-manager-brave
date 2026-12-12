@@ -19,7 +19,7 @@
  */
 
 const { createProfile, rollSessionMood, pickWeightedExcursions, ambientPoint, MOOD_PRESETS, CONFIG } =
-  require('./xlv3_interactXHome').__test;
+  require('xlv/xlv3_interactXHome').__test;
 
 function mean(arr) {
   return arr.reduce((s, v) => s + v, 0) / arr.length;

@@ -8,7 +8,7 @@
  * Trả về: 'Suspended' hoặc 'Done_X'.
  *
  * Usage (trong main.js):
- *   const { getXStatus } = require('./xlv1_getXStatus');
+ *   const { getXStatus } = require('xlv/xlv1_getXStatus');
  *   const xStatus = await getXStatus(page, username, log);
  * -----------------------------------------------------------------------
  */

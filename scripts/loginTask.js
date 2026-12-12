@@ -214,9 +214,9 @@ async function linkXAccountOnTaskOn(page, log, input) {
   const nextBtn = page.locator("//*[text()='Next']");
   
   //const { clickVisibly, moveMouseVisibly, ambientMouseMove } = deps;
-  const { humanPause } = require('./helpers');
-  const { moveMouseVisibly, clickVisibly } = require('./helpers');
-  const { ambientMouseMove } = require('./xlv3_interactXHome');
+  const { humanPause } = require('common/helpers');
+  const { moveMouseVisibly, clickVisibly } = require('common/helpers');
+  const { ambientMouseMove } = require('xlv/xlv3_interactXHome');
   // async function waitLabelChangedFrom(oldText, timeoutMs) {
   //   const start = Date.now();
   //   while (Date.now() - start < timeoutMs) {

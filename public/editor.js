@@ -578,6 +578,15 @@ function closeRunModal() {
 }
 
 document.getElementById('openRunModalBtn').addEventListener('click', openRunModal);
+
+// Các ô số của Run (số cửa sổ, số profile / proxy, retry, timeout) tự NHỚ giá trị lần trước -- không phải điền lại mỗi lần bấm Run.
+// Chưa nhớ gì thì dùng mặc định trong editor.html (1 cửa sổ, 1 profile / proxy, 480s). Xoá trống 1 ô cũng được nhớ (= không giới hạn).
+['runMaxConcurrent', 'runMaxPerProxy', 'runRetryCount', 'runScriptTimeout'].forEach((elId) => {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  try { const v = localStorage.getItem('run.' + elId); if (v !== null) el.value = v; } catch (_) { /* localStorage bị chặn -- giữ mặc định */ }
+  el.addEventListener('change', () => { try { localStorage.setItem('run.' + elId, el.value); } catch (_) {} });
+});
 closeRunModalBtn.addEventListener('click', closeRunModal);
 runModalOverlay.addEventListener('click', (e) => {
   if (e.target === runModalOverlay) closeRunModal(); // click the dimmed backdrop, not the modal itself
@@ -647,22 +656,19 @@ function getOrderedRunProfileIds() {
 // same convention as a file explorer / spreadsheet. A shift+click with
 // no anchor yet (nothing plain-clicked this session) just falls back to
 // a normal toggle.
-function handleRunChipActivate(id, shiftKey) {
-  if (shiftKey && runRangeAnchorId) {
-    const ordered = getOrderedRunProfileIds();
-    const from = ordered.indexOf(runRangeAnchorId);
-    const to = ordered.indexOf(id);
-    if (from !== -1 && to !== -1) {
-      const [lo, hi] = from < to ? [from, to] : [to, from];
-      for (let i = lo; i <= hi; i++) runSelectedIds.add(ordered[i]);
-      runProfileGrid.querySelectorAll('.run-profile-chip').forEach((c) => applyRunChipVisual(c, c.dataset.id));
-      updateRunProfileCount();
-      runRangeAnchorId = id;
-      return;
-    }
-  }
-  toggleRunSelection(id);
-  runRangeAnchorId = id;
+// (Nay theo kiểu Windows Explorer -- applyPickClick / applyPickCheckbox trong shared.js: bấm = chỉ chọn chip này, Ctrl = thêm/bớt,
+// Shift = đúng dải từ mốc, mốc đứng yên; ô tick = bật/tắt, Shift + ô tick = cả dải.)
+function refreshRunChipVisuals() {
+  runProfileGrid.querySelectorAll('.run-profile-chip').forEach((c) => applyRunChipVisual(c, c.dataset.id));
+  updateRunProfileCount();
+}
+function handleRunChipActivate(id, ev) {
+  runRangeAnchorId = applyPickClick(runSelectedIds, getOrderedRunProfileIds(), id, runRangeAnchorId, ev);
+  refreshRunChipVisuals();
+}
+function handleRunChipCheckbox(id, ev) {
+  runRangeAnchorId = applyPickCheckbox(runSelectedIds, getOrderedRunProfileIds(), id, runRangeAnchorId, ev);
+  refreshRunChipVisuals();
 }
 
 function renderRunProfileGrid() {
@@ -689,10 +695,7 @@ function renderRunProfileGrid() {
     chip.innerHTML = `<input type="checkbox" class="run-profile-chip-check" /><span class="status-dot"></span><span class="chip-name">${p.name}</span>`;
     // click (not change) so Shift's modifier key is actually available;
     // we own checked state entirely via applyRunChipVisual from here on.
-    chip.querySelector('.run-profile-chip-check').addEventListener('click', (e) => {
-      e.preventDefault();
-      handleRunChipActivate(p.id, e.shiftKey);
-    });
+    chip.querySelector('.run-profile-chip-check').addEventListener('click', (e) => handleRunChipCheckbox(p.id, e));
     applyRunChipVisual(chip, p.id);
     runProfileGrid.appendChild(chip);
   }
@@ -731,6 +734,8 @@ let isRunDragging = false;
 let runDragStartX = 0; // viewport-relative (grid never scrolls horizontally)
 let runDragStartY = 0; // grid CONTENT-relative: (clientY - rect.top) + scrollTop at drag start
 let runDragStartedOnChip = null;
+let runDragMods = null;      // Ctrl / Shift lúc nhấn chuột
+let runDragCleared = false;  // kéo khung không giữ phím -> bỏ lựa chọn cũ 1 lần khi bắt đầu kéo
 let lastRunClientX = 0; // last known viewport-relative mouse position
 let lastRunClientY = 0;
 let runAutoScrollRAF = null;
@@ -796,10 +801,8 @@ runProfileGrid.addEventListener('mousedown', (e) => {
   if (e.button !== 0) return;
   if (e.target.classList.contains('run-profile-chip-check')) return;
 
-  if (!e.shiftKey) {
-    runSelectedIds.clear();
-    runProfileGrid.querySelectorAll('.run-profile-chip').forEach((c) => applyRunChipVisual(c, c.dataset.id));
-  }
+  runDragMods = { ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey };
+  runDragCleared = false;
 
   const rect = runProfileGrid.getBoundingClientRect();
   isRunDragging = true;
@@ -820,6 +823,12 @@ document.addEventListener('mousemove', (e) => {
   if (!isRunDragging) return;
   lastRunClientX = e.clientX;
   lastRunClientY = e.clientY;
+  if (!runDragCleared && !pickAdds(runDragMods)) {
+    const r = runProfileGrid.getBoundingClientRect();
+    if (Math.hypot(e.clientX - runDragStartX, (e.clientY - r.top) + runProfileGrid.scrollTop - runDragStartY) >= 4) {
+      runDragCleared = true; runSelectedIds.clear(); refreshRunChipVisuals();
+    }
+  }
   updateRunSelectionBoxRect();
   updateRunDragHover();
 });
@@ -833,7 +842,8 @@ document.addEventListener('mouseup', (e) => {
   const endContentY = (e.clientY - rect.top) + runProfileGrid.scrollTop;
   const dragDistance = Math.hypot(e.clientX - runDragStartX, endContentY - runDragStartY);
   if (dragDistance < 4) {
-    if (runDragStartedOnChip) handleRunChipActivate(runDragStartedOnChip.dataset.id, e.shiftKey);
+    if (runDragStartedOnChip) handleRunChipActivate(runDragStartedOnChip.dataset.id, runDragMods);
+    else if (!pickAdds(runDragMods)) { runSelectedIds.clear(); refreshRunChipVisuals(); } // bấm chỗ trống = bỏ chọn hết
   } else {
     runProfileGrid.querySelectorAll('.run-profile-chip.is-drag-hover').forEach((chip) => {
       runSelectedIds.add(chip.dataset.id);
@@ -875,6 +885,11 @@ document.addEventListener('keydown', (e) => {
     // log view's failed-rows picker, or the config view's profile grid.
     if (!runModalLogView.hidden) selectAllFailedLogsRows();
     else selectAllRunProfiles();
+  }
+  // Esc trong bảng Run = bỏ chọn hết (profile ở bảng cấu hình / dòng Retry ở bảng log) -- không gõ chữ mới tính
+  if (e.key === 'Escape' && !runModalOverlay.hidden && !isTypingTarget(document.activeElement)) {
+    if (!runModalLogView.hidden) { if (retrySelectedIds.size) { retrySelectedIds.clear(); applyPickedVisuals(); } }
+    else if (runSelectedIds.size) { runSelectedIds.clear(); refreshRunChipVisuals(); }
   }
 });
 
@@ -1574,8 +1589,7 @@ function renderLogsView(data) {
       check.checked = retrySelectedIds.has(key);
       check.addEventListener('click', (e) => {
         e.stopPropagation(); // don't ALSO switch the detail pane on every tick
-        e.preventDefault(); // we manage checked state ourselves (needed for Shift-range below)
-        handleLogsRowCheckActivate(key, e.shiftKey);
+        handleLogsRowCheckActivate(key, e);
       });
     } else {
       check.disabled = true;
@@ -1598,7 +1612,8 @@ function renderLogsView(data) {
     // acts once the mouse has actually MOVED) still just switches the
     // detail pane, same as always -- picking rows for Retry is a drag-
     // only gesture so it never fights with browsing each profile's log.
-    row.addEventListener('click', () => {
+    row.addEventListener('click', (e) => {
+      if (group.status === 'failed' && pickAdds(e)) handleLogsRowPickClick(key, e);
       logsModalSelectedKey = key;
       logsModalSidebar.querySelectorAll('.logs-modal-row').forEach((r) => {
         r.classList.toggle('is-selected', r.dataset.key === key);
@@ -1650,23 +1665,14 @@ function applyPickedVisuals() {
 // actually listed top to bottom -- same convention as the profile grid's
 // handleRunChipActivate above. No anchor yet just falls back to a plain
 // toggle.
-function handleLogsRowCheckActivate(key, shiftKey) {
-  const failedKeysInOrder = [...logsModalSidebar.querySelectorAll('.logs-modal-row[data-status="failed"]')]
-    .map((r) => r.dataset.key);
-  if (shiftKey && logsRangeAnchorKey) {
-    const from = failedKeysInOrder.indexOf(logsRangeAnchorKey);
-    const to = failedKeysInOrder.indexOf(key);
-    if (from !== -1 && to !== -1) {
-      const [lo, hi] = from < to ? [from, to] : [to, from];
-      for (let i = lo; i <= hi; i++) retrySelectedIds.add(failedKeysInOrder[i]);
-      logsRangeAnchorKey = key;
-      applyPickedVisuals();
-      return;
-    }
-  }
-  if (retrySelectedIds.has(key)) retrySelectedIds.delete(key);
-  else retrySelectedIds.add(key);
-  logsRangeAnchorKey = key;
+const failedLogsKeysInOrder = () => [...logsModalSidebar.querySelectorAll('.logs-modal-row[data-status="failed"]:not(.is-hidden-by-filter)')].map((r) => r.dataset.key);
+function handleLogsRowCheckActivate(key, ev) {
+  logsRangeAnchorKey = applyPickCheckbox(retrySelectedIds, failedLogsKeysInOrder(), key, logsRangeAnchorKey, ev);
+  applyPickedVisuals();
+}
+// Ctrl / Shift + bấm vào DÒNG lỗi (không phải ô tick): chọn cho Retry kiểu Explorer. Bấm thường vẫn chỉ là xem log của dòng đó.
+function handleLogsRowPickClick(key, ev) {
+  logsRangeAnchorKey = applyPickClick(retrySelectedIds, failedLogsKeysInOrder(), key, logsRangeAnchorKey, ev);
   applyPickedVisuals();
 }
 
@@ -1806,7 +1812,7 @@ document.addEventListener('mouseup', (e) => {
   isLogsDragging = false;
   logsSelectionBox.hidden = true;
   if (logsDragMoved) {
-    if (!e.shiftKey) retrySelectedIds.clear(); // plain drag replaces the pick; Shift-drag adds to it
+    if (!pickAdds(e)) retrySelectedIds.clear(); // plain drag replaces the pick; Ctrl / Shift + kéo thì cộng thêm
     logsModalSidebar.querySelectorAll('.logs-modal-row.is-drag-hover').forEach((row) => {
       retrySelectedIds.add(row.dataset.key);
       row.classList.remove('is-drag-hover');
@@ -2258,10 +2264,10 @@ async function prettyInsert(code) {
 
 function recPrelude(body, header, req) {
   const cur = editor.getValue();
-  let pre = cur.includes("require('./xlv1_actions')") ? '' : header || '';
+  let pre = cur.includes("require('common/xlv1_actions')") ? '' : header || '';
   const miss = ['clickNewTab', 'closeOtherTabs', 'dblClickEl', 'rightClickEl', 'checkEl', 'whileGuard'].filter((f) => new RegExp(`\\b${f}\\(`).test(body) && !new RegExp(`\\b${f}\\b`).test(cur));
-  if (!pre && miss.length) pre += `const { ${miss.join(', ')} } = require('./xlv1_actions');\n`; // file require từ trước khi có các hàm này
-  if (req && window.FN_TRANSFORM) { const r = { ...req }; delete r['./xlv1_actions']; for (const l of window.FN_TRANSFORM.requireLines(cur + '\n' + pre, r)) pre += l + '\n'; } // hàm gọi ở bảng ☰ của recorder: helpers, xlv1_humanInput, Excel...
+  if (!pre && miss.length) pre += `const { ${miss.join(', ')} } = require('common/xlv1_actions');\n`; // file require từ trước khi có các hàm này
+  if (req && window.FN_TRANSFORM) { const r = { ...req }; delete r['common/xlv1_actions']; for (const l of window.FN_TRANSFORM.requireLines(cur + '\n' + pre, r)) pre += l + '\n'; } // hàm gọi ở bảng ☰ của recorder: helpers, xlv1_humanInput, Excel...
   if (/readGoogleSheetCell\(/.test(body) && !/require\(['"]\.\/readGoogleSheetCell['"]\)/.test(cur + pre)) pre += "const { readGoogleSheetCell } = require('./readGoogleSheetCell');\n";
   if (/\brow\.[A-Z]|readGoogleSheetCell\(row\b/.test(body) && !/\b(const|let|var)\s+row\b/.test(cur + pre + body)) pre += 'const row = input ? JSON.parse(input) : {};\n';
   return pre + (pre && !pre.endsWith('\n\n') ? '\n' : '') + body;
@@ -2318,7 +2324,7 @@ document.getElementById('recStopBtn').addEventListener('click', async () => {
 // ---- Gợi ý hàm khi gõ: danh sách ở public/fncatalog.js (gõ "c" ra clickEl, "i" ra if..., "w" ra while / waitEl -- không dấu cũng tìm
 // được). Tự hiện khi gõ chữ ở đầu câu lệnh (đầu dòng, sau await / ; / { / `) `), Ctrl+Space để gọi ở chỗ bất kỳ. Chọn -> chèn đoạn code đúng
 // thụt lề, thêm require còn thiếu lên đầu file, bôi đen sẵn 'SELECTOR' để dán selector vào.
-const FX_LIB_FILES = ['helpers.js', 'xlv1_actions.js', 'xlv1_humanInput.js']; // file định nghĩa chính các hàm người thật -- không gợi ý / biến đổi trong đó
+const FX_LIB_FILES = ['common/helpers.js', 'common/xlv1_actions.js', 'common/xlv1_humanInput.js']; // file định nghĩa chính các hàm người thật -- không gợi ý / biến đổi trong đó
 const fxBase = (n) => String(n || '').split(/[\\/]/).pop();
 function fnWordAt(cm) {
   const cur = cm.getCursor(), line = cm.getLine(cur.line);

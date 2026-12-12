@@ -77,7 +77,7 @@ async function writeExcelCell(excelRowNumber, columnLetter, value) {
 
     // Viết luôn ra .xlsx thật -- VẪN đang trong lúc giữ khoá, nên an toàn với việc ghi đồng thời y hệt bước ghi JSON ở trên.
     // Đúng cột theo chữ cái + giữ tiêu đề gốc (xem writeResultsXlsx).
-    require('./xlv1_exportSnapshotToExcel').writeResultsXlsx(rows);
+    require('common/xlv1_exportSnapshotToExcel').writeResultsXlsx(rows);
   } finally {
     fs.unlinkSync(lockFile); // LUÔN mở khoá, kể cả lỗi giữa chừng -- không thì mọi lần ghi SAU đều bị kẹt vĩnh viễn
   }

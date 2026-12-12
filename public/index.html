@@ -43,6 +43,7 @@
       <span class="selection-count" id="bulkCountLabel" hidden>0 selected</span>
       <button class="btn btn-ghost" id="bulkDeselectBtn" disabled>Deselect</button>
       <button class="btn btn-ghost" id="bulkProxyBtn" disabled>Change proxy&hellip;</button>
+      <button class="btn btn-ghost" id="bulkTgProxyBtn" disabled title="Đổi proxy cho các Telegram Portable gắn với những profile đang chọn">Change Tele proxy&hellip;</button>
       <button class="btn btn-ghost" id="bulkRenameBtn" disabled title="Đổi tên các profile đang chọn -- xếp A-Z, mỗi dòng 1 tên">Đổi tên&hellip;</button>
       <button class="btn btn-ghost" id="bulkClearCacheBtn" disabled title="Chỉ xoá Cache/Code Cache/GPUCache... — không đụng đến cookie hay phiên đăng nhập">Clear cache</button>
       <button class="btn btn-icon-danger" id="bulkDeleteBtn" disabled>Delete selected</button>
@@ -111,9 +112,9 @@
       <input type="text" name="name" placeholder="e.g. Client A &ndash; Facebook" required />
     </label>
 
-    <div class="field-row">
+    <div class="field-row" data-fp-off-only>
       <label class="field">
-        <span>Viewport width</span>
+        <span>Viewport width <em>(chỉ dùng khi tắt fingerprint)</em></span>
         <input type="number" name="viewportWidth" value="1366" min="320" />
       </label>
       <label class="field">
@@ -121,16 +122,12 @@
         <input type="number" name="viewportHeight" value="768" min="480" />
       </label>
     </div>
-
-    <label class="field">
-      <span>User agent <em>(optional &mdash; leave blank so it always matches whatever engine actually launches, forever, even after you update Chrome Portable)</em></span>
-      <input type="text" name="userAgent" placeholder="Leave blank unless you specifically need a different UA than the real engine's own" />
-    </label>
+    <p class="field-note" data-fp-on-only>Màn hình + cửa sổ: tự sinh theo GPU (loại máy, độ phân giải, Scale, taskbar) &mdash; xem ở nút <strong>i</strong> trên thẻ profile sau khi tạo.</p>
 
     <div class="field-row">
       <label class="field">
         <span>Locale</span>
-        <input type="text" name="locale" value="en-US" placeholder="en-US" />
+        <input type="text" name="locale" value="vi-VN" placeholder="vi-VN" />
       </label>
       <label class="field">
         <span>Timezone</span>
@@ -146,6 +143,14 @@
     <p class="field-note">
       On by default: generates a random, internally-consistent identity (GPU string, CPU/RAM, canvas &amp; audio noise, font list) on top of the User-Agent/viewport/locale/timezone above, and turns on WebRTC leak protection for this profile. Uncheck only if you deliberately want this profile to report this machine's real hardware (e.g. every profile without it enabled reports the SAME real GPU/CPU/RAM/canvas/audio, since there's nothing profile-specific being spoofed). See README section 13.
     </p>
+
+    <details class="advanced-box" id="createAdvancedBox">
+      <summary>Nâng cao</summary>
+      <label class="field">
+        <span>User agent <em>(nên để trống &mdash; trống thì UA luôn khớp đúng bản Brave đang chạy, kể cả sau khi Brave cập nhật. Tự đặt UA lệch bản thật thì web vẫn bắt được qua tính năng JS / TLS)</em></span>
+        <input type="text" name="userAgent" placeholder="Để trống" />
+      </label>
+    </details>
 
     <div id="engineConfigSection">
       <div class="divider"><span>Browser engine</span></div>
@@ -186,6 +191,10 @@
       </label>
     </div>
 
+    <label class="field field-checkbox">
+      <input type="checkbox" name="useProxyLocation" checked />
+      <span>Lấy locale / timezone theo IP của proxy <em>(mặc định bật -- kiểm tra lúc bấm Create; không có proxy hoặc kiểm tra lỗi thì dùng Locale / Timezone ở trên)</em></span>
+    </label>
     <button type="button" class="btn btn-ghost" id="detectLocationBtn">Detect location from proxy &rarr;</button>
     <div class="field-note" id="detectLocationResult" hidden></div>
 
@@ -207,27 +216,28 @@
   </div>
 
   <form class="panel-body" id="bulkCreateForm">
-    <p class="muted" style="margin:0;">Creates profiles named by sequential number. Start = 2, count = 200 &rarr; creates "2" through "201".</p>
-
-    <div class="field-row">
-      <label class="field">
-        <span>Starting number</span>
-        <input type="number" name="startNumber" value="1" required />
-      </label>
-      <label class="field">
-        <span>Count</span>
-        <input type="number" name="count" value="1" min="1" required />
-      </label>
-    </div>
+    <p class="muted" style="margin:0;">Tạo profile đánh số liên tục từ số đầu tới số cuối (tính cả 2 đầu). VD tiền tố "Brave_P_", đầu 5, cuối 10 &rarr; tạo "Brave_P_5" tới "Brave_P_10".</p>
 
     <label class="field">
-      <span>Name prefix <em>(optional &mdash; e.g. "Client " &rarr; "Client 2", "Client 3"&hellip;)</em></span>
-      <input type="text" name="prefix" placeholder="" />
+      <span>Name prefix <em>(không bắt buộc &mdash; VD "Brave_P_" &rarr; "Brave_P_5", "Brave_P_6"&hellip;)</em></span>
+      <input type="text" name="prefix" id="bulkPrefixInput" placeholder="" />
     </label>
 
     <div class="field-row">
       <label class="field">
-        <span>Viewport width</span>
+        <span>Số đầu</span>
+        <input type="number" name="startNumber" id="bulkStartInput" value="1" required />
+      </label>
+      <label class="field">
+        <span>Số cuối</span>
+        <input type="number" name="endNumber" id="bulkEndInput" value="1" required />
+      </label>
+    </div>
+    <p class="muted" id="bulkRangePreview" style="margin:0;"></p>
+
+    <div class="field-row" data-fp-off-only>
+      <label class="field">
+        <span>Viewport width <em>(chỉ dùng khi tắt fingerprint)</em></span>
         <input type="number" name="viewportWidth" value="1366" min="320" />
       </label>
       <label class="field">
@@ -235,11 +245,12 @@
         <input type="number" name="viewportHeight" value="768" min="480" />
       </label>
     </div>
+    <p class="field-note" data-fp-on-only>Màn hình + cửa sổ: mỗi profile tự sinh riêng theo GPU (loại máy, độ phân giải, Scale, taskbar) &mdash; xem ở nút <strong>i</strong> trên thẻ profile sau khi tạo.</p>
 
     <div class="field-row">
       <label class="field">
         <span>Locale</span>
-        <input type="text" name="locale" value="en-US" />
+        <input type="text" name="locale" value="vi-VN" />
       </label>
       <label class="field">
         <span>Timezone</span>
@@ -248,16 +259,16 @@
     </div>
 
     <label class="field field-checkbox">
-      <input type="checkbox" id="bulkUseIpTimezoneCheckbox" name="useProxyLocation" />
+      <input type="checkbox" id="bulkUseIpTimezoneCheckbox" name="useProxyLocation" checked />
       <span>Fill locale/timezone from a proxy's IP</span>
     </label>
-    <div id="bulkIpTimezoneFields" hidden>
+    <div id="bulkIpTimezoneFields">
       <label class="field">
         <span>Test proxy <em>(just for detection &mdash; not assigned to any profile; use "Change proxy&hellip;" for that after creating)</em></span>
         <input type="text" name="testProxyLine" id="bulkTestProxyLine" placeholder="1.2.3.4:8080:user:pass" />
       </label>
       <p class="field-note">
-        One line: <code>host:port</code> or <code>host:port:username:password</code>. Checked automatically when you click "Create profiles" &mdash; the whole batch's Locale/Timezone above get filled from this proxy's exit IP. If the check fails (dead proxy, timeout), the Locale/Timezone you typed above are used as-is instead of blocking creation.
+        Một dòng: <code>host:port</code> hoặc <code>host:port:user:pass</code>. Bấm "Create profiles" là tự kiểm tra, Locale / Timezone của cả lô lấy theo IP của proxy này. Để trống hoặc kiểm tra lỗi -> dùng Locale / Timezone ở trên (mặc định vi-VN, Asia/Ho_Chi_Minh). Sau này gán proxy thật bằng "Change proxy…" thì locale / timezone của từng profile cũng tự lấy lại theo proxy đó.
       </p>
     </div>
 
@@ -267,7 +278,7 @@
       <span>Spoof canvas / WebGL / audio / font fingerprint</span>
     </label>
     <p class="field-note">
-      On by default. Each profile in this batch gets its <strong>own, distinct</strong> generated identity &mdash; not one fingerprint shared by all of them (that would defeat the point). This also varies each profile's viewport size a little, snapped to realistic values close to what you set below (maximized-window or Windows-Snap-half widths, not an arbitrary pixel count) &mdash; so a batch of "independent" profiles doesn't all report the exact same window size either. Locale/timezone/engine are still shared across the batch, same as always. Uncheck only if you deliberately want this batch to report this machine's real, shared hardware instead.
+      Bật sẵn. Mỗi profile trong lô có fingerprint <strong>riêng</strong> (GPU cùng loại GPU thật, CPU/RAM, canvas/audio, font) kèm bộ màn hình riêng: loại máy, độ phân giải, mức Scale, taskbar và cửa sổ nằm gọn trong đó &mdash; nên các profile không cùng một cỡ cửa sổ. Locale/timezone/engine vẫn dùng chung cho cả lô. Chỉ bỏ tick nếu cố ý muốn cả lô báo phần cứng thật của máy này (khi đó mới dùng ô Viewport ở trên).
     </p>
 
     <div id="bulkEngineConfigSection">
@@ -304,17 +315,41 @@
   </div>
 
   <div class="panel-body">
-    <p class="muted" style="margin:0;">One proxy per line, in the order below. Formats: <code>host:port</code> or <code>host:port:user:pass</code>. Leave a line blank to clear that profile's proxy.</p>
+    <p class="muted" style="margin:0;">One proxy per line, in the order below. Formats: <code>host:port</code> or <code>host:port:user:pass</code>. Leave a line blank to clear that profile's proxy. Ô bên dưới đã điền sẵn proxy đang dùng (số dòng bên trái = số thứ tự profile) -- chỉ dòng nào bị sửa mới được lưu.</p>
 
     <div class="proxy-target-list" id="proxyTargetList"></div>
 
     <label class="field">
       <span>Proxies</span>
-      <textarea id="bulkProxyTextarea" rows="10" spellcheck="false" placeholder="1.2.3.4:8080&#10;5.6.7.8:8080:user:pass"></textarea>
+      <div class="lined-editor">
+        <div class="line-gutter" id="bulkProxyGutter" aria-hidden="true"></div>
+        <textarea id="bulkProxyTextarea" rows="10" spellcheck="false" wrap="off" placeholder="1.2.3.4:8080&#10;5.6.7.8:8080:user:pass"></textarea>
+      </div>
     </label>
 
     <div class="panel-actions">
       <button type="button" class="btn btn-primary" id="applyBulkProxyBtn">Apply</button>
+    </div>
+  </div>
+</aside>
+
+<!-- Proxy cho Telegram Portable của các profile đang chọn: mỗi hàng 1 Portable, dán nhiều dòng vào 1 ô -> tự rải xuống các hàng dưới -->
+<aside class="panel panel-wide" id="bulkTgProxyPanel" hidden aria-hidden="true">
+  <div class="panel-head">
+    <h2>Change Tele proxy</h2>
+    <button class="icon-btn" id="closeBulkTgProxyBtn" aria-label="Close">&times;</button>
+  </div>
+  <div class="panel-body">
+    <p class="muted" style="margin:0;">Mỗi hàng là Telegram Portable gắn với 1 profile đang chọn, đúng thứ tự trên Home. Dán cả danh sách (mỗi dòng 1 proxy) vào ô của hàng đầu -- tự rải xuống các hàng dưới. Kiểu: <code>host:port</code>, <code>host:port:user:pass</code>, <code>user:pass@host:port</code>, <code>socks5://host:port</code>. Ô "Proxy mới" đã điền sẵn proxy đang dùng -- chỉ ô nào bị sửa mới được lưu. Ô trống = giữ nguyên, <code>off</code> = tắt proxy. Save: Portable đang mở sẽ được đóng, đổi proxy rồi mở lại.</p>
+    <p class="tgp-summary" id="tgpSummary"></p>
+    <div class="tgp-table-wrap">
+      <table class="tgp-table">
+        <thead><tr><th>#</th><th>Profile</th><th>Portable</th><th>Proxy đang dùng</th><th>Proxy mới</th><th>Kết quả</th></tr></thead>
+        <tbody id="tgpRows"></tbody>
+      </table>
+    </div>
+    <div class="panel-actions">
+      <button type="button" class="btn btn-primary" id="saveBulkTgProxyBtn">Save</button>
     </div>
   </div>
 </aside>
@@ -402,14 +437,30 @@
 
   <div class="panel-body">
     <label class="field">
-      <span>Extension folders <em>(one path per line &mdash; applies to EVERY profile)</em></span>
-      <textarea id="globalExtensionsInput" rows="6" spellcheck="false" placeholder="C:\extensions\foxyproxy&#10;C:\extensions\another-one"></textarea>
+      <span>Extension chung <em>(mỗi dòng 1 thư mục &mdash; MỌI profile đều có)</em></span>
+      <textarea id="globalExtensionsInput" rows="4" spellcheck="false" placeholder="F:\AdditionSolfware\An_AntiDetectTool\Extensions\Phantom_25.46.3"></textarea>
     </label>
+    <div class="ext-report" id="globalExtensionsReport"></div>
+
+    <label class="field">
+      <span>Extension ngẫu nhiên <em>(mỗi dòng 1 thư mục &mdash; mỗi profile bốc 0&ndash;3 cái, bốc 1 lần rồi giữ cố định)</em></span>
+      <textarea id="randomExtensionsInput" rows="4" spellcheck="false" placeholder="F:\AdditionSolfware\An_AntiDetectTool\Extensions\AdGuard_5.1.88"></textarea>
+    </label>
+    <div class="ext-report" id="randomExtensionsReport"></div>
+
+    <label class="field">
+      <span>Extension bật khi cần <em>(VD YesCaptcha &mdash; mọi profile đều nạp nhưng để TẮT; script bật lúc gặp captcha rồi tắt lại)</em></span>
+      <textarea id="onDemandExtensionsInput" rows="2" spellcheck="false" placeholder="F:\AdditionSolfware\GPM_Data\03.Extension\03.YesCaptcha"></textarea>
+    </label>
+    <div class="ext-report" id="onDemandExtensionsReport"></div>
+
     <p class="field-note">
-      Every profile loads these PLUS whatever it has in its own "Extension folders" field (set when creating/editing that profile) &mdash; same folder on disk for every window, so there's no extra disk usage, though each open Chrome window still runs its own copy of the extension in its own memory (separate processes can't share that part).
+      Nhãn sau mỗi dòng: <strong>🔴 dò được theo ID</strong> (trang nào cũng kiểm tra được có cài) &middot; <strong>🟠 chèn script / sửa trang</strong> &middot; <strong>🟢 vô hình</strong> (web không thấy, không vào fingerprint) &middot; <strong>⛔ lỗi</strong> (không nạp). Đọc tĩnh từ manifest &mdash; gần đúng, chưa phải 100%.
+      Mục ngẫu nhiên chỉ có giá trị khi bỏ vào extension <strong>lộ nhưng phổ biến</strong> (chặn quảng cáo, dịch, dark mode, ví lớn) &mdash; extension vô hình không tạo khác biệt; tránh extension giải captcha / bản mod / ít người dùng.
+      Bản tải từ store có thư mục <code>_metadata</code> (Brave từ chối nạp) &mdash; app tự tạo bản sạch trong <code>ext-clean</code>.
     </p>
     <p class="field-note is-warning">
-      Takes effect on a profile's <strong>next launch</strong> &mdash; already-open windows need to be closed and reopened, but the server itself does not need restarting (unlike Settings).
+      Có hiệu lực ở <strong>lần mở tiếp theo</strong> của mỗi profile &mdash; cửa sổ đang mở phải đóng rồi mở lại, không cần khởi động lại server.
     </p>
 
     <div class="panel-actions">
@@ -503,10 +554,17 @@
       <div><dt>Viewport</dt><dd class="meta-viewport"></dd></div>
       <div><dt>Locale</dt><dd class="meta-locale"></dd></div>
       <div><dt>Timezone</dt><dd class="meta-timezone"></dd></div>
-      <div><dt>Proxy</dt><dd class="meta-proxy"></dd></div>
       <div><dt>Engine</dt><dd class="meta-engine"></dd></div>
-      <div><dt>Fingerprint</dt><dd class="fp-cell"><button class="fp-toggle" hidden></button><button class="fp-layers" hidden title="Các tầng fingerprint: bật / tắt từng tầng, 🔍 kiểm tra">&#129516;</button><span class="meta-fingerprint"></span></dd></div>
+      <div class="meta-wide"><dt>Proxy</dt><dd class="meta-proxy"></dd></div>
+      <div class="meta-wide"><dt>Fingerprint</dt><dd class="fp-cell"><button class="fp-toggle" hidden></button><button class="fp-layers" hidden title="Các tầng fingerprint: bật / tắt từng tầng, 🔍 kiểm tra">&#129516;</button><span class="meta-fingerprint"></span><span class="fp-info" aria-label="Trỏ chuột vào để xem đủ thông tin profile">i</span></dd><dd class="meta-fp-sub"></dd></div>
     </dl>
+    <div class="tg-row">
+      <button type="button" class="btn btn-ghost btn-tg" title="Mở Telegram Portable">&#9992;</button>
+      <span class="tg-path"></span>
+      <input type="text" class="tg-input" hidden spellcheck="false" />
+      <button type="button" class="btn btn-ghost btn-tg-edit" title="Sửa đường dẫn Telegram Portable">&#9998;</button>
+      <button type="button" class="btn btn-ghost btn-tg-ip" title="Đo IP Telegram Portable đang ra ngoài (đi đúng đường cầu nối / proxy của nó)">&#127760;</button>
+    </div>
     <div class="card-actions">
       <button class="btn btn-launch">Launch</button>
       <button class="btn btn-script" hidden title="Opens the full script editor in a new tab">Run script &#8599;</button>

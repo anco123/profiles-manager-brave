@@ -38,14 +38,19 @@
  * -----------------------------------------------------------------------
  */
 
+require('./scriptsPath'); // require('common/...'), require('xlv/...') chạy được ở mọi file trong scripts/ -- xem scriptsPath.js
+const TRACE = require('./trace'); // chế độ TRACE (bật bằng file data/TRACE) -- xem trace.js
+TRACE.install();
 const express = require('express');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const { exec, spawn } = require('child_process');
+const crypto = require('crypto'); // khoá bí mật + user/pass cầu nối Telegram (tgBridgeAuth)
 const { chromium } = require('playwright');
-const { FP_LAYERS, fpLayersOf, fpLayerDef, fpLayersFor, adaptGpuToHost, buildWorkerPatchSource, uaMetadataFor, generateFingerprint, normalizeFingerprint, buildFingerprintInitScript, buildBaseStealthInitScript, screenForViewport, plausibleViewport } = require('./fingerprint');
+const { FP_LAYERS, fpLayersOf, fpLayerDef, fpLayersFor, adaptGpuToHost, buildWorkerPatchSource, uaMetadataFor, generateFingerprint, normalizeFingerprint, buildFingerprintInitScript, buildBaseStealthInitScript, screenForViewport } = require('./fingerprint');
 const { checkChromeVersion, resolveChromePath, autoDetectPortableChrome } = require('./chrome-version-check');
+const EXT = require('./extensions'); // kiểm tra extension (lộ / vô hình / lỗi) + extension ngẫu nhiên theo profile
 const { startRecorder, stopRecorder, pauseRecorder, recorderState, recorderCode, recorderExports, recorderHeader } = require('./recorder');
 
 const app = express();
@@ -74,6 +79,7 @@ const PORT = process.env.PORT || 3000;
 // environment variables") -- .env is just a file-based way to set them
 // without exporting anything in your actual shell.
 const ENV_FILE = path.join(__dirname, '.env');
+const MULTI_LINE_ENV = new Set(['TG_2FA_PASSWORD']); // biến được viết nhiều dòng trong .env -> gộp lại (mỗi dòng 1 giá trị, giữ thứ tự)
 const FROM_DOTENV = new Set(); // biến lấy từ .env (machines.json thắng được) -- biến đặt thẳng khi chạy lệnh (DATA_DIR=... npm start) thì không
 if (fs.existsSync(ENV_FILE)) {
   fs.readFileSync(ENV_FILE, 'utf-8').split('\n').forEach((line) => {
@@ -83,6 +89,8 @@ if (fs.existsSync(ENV_FILE)) {
     if (eq === -1) return;
     const key = trimmed.slice(0, eq).trim();
     const value = trimmed.slice(eq + 1).trim().replace(/^(["'])(.*)\1$/, '$2'); // KEY="giá trị" (kiểu .env.example) -> bỏ dấu ngoặc
+    // Biến NHIỀU DÒNG: TG_2FA_PASSWORD viết lặp lại nhiều dòng = danh sách mật khẩu 2 lớp Telegram, thử lần lượt (telv1_loginWeb.js)
+    if (MULTI_LINE_ENV.has(key)) { if (value && (!(key in process.env) || FROM_DOTENV.has(key))) { process.env[key] = process.env[key] ? `${process.env[key]}\n${value}` : value; FROM_DOTENV.add(key); } return; }
     if (!(key in process.env)) { process.env[key] = value; FROM_DOTENV.add(key); }
   });
 }
@@ -168,7 +176,13 @@ const DATA_DIR = process.env.DATA_DIR || autoDetectDataDir();
 console.log(`Folder profile: ${DATA_DIR} (${MACHINE_CONFIG && MACHINE_CONFIG.DATA_DIR && process.env.DATA_DIR === path.resolve(__dirname, String(MACHINE_CONFIG.DATA_DIR).trim()) ? 'machines.json' : process.env.DATA_DIR ? (FROM_DOTENV.has('DATA_DIR') ? '.env' : 'biến môi trường lúc chạy') : 'mặc định'})`);
 const PROFILES_FILE = path.join(DATA_DIR, 'profiles.json');
 const PROFILES_ROOT = path.join(DATA_DIR, 'profiles'); // one sub-folder per profile = one persistent browser profile
+// Telegram Portable: mỗi Brave profile gắn với 1 folder <TG_PORTABLE_ROOT>\<số>\Telegram (workdir), exe dùng chung ở _Base_Telegram_File
+// Folder gốc chứa các Portable (<gốc>\1, <gốc>\2...). Đặt TG_PORTABLE_ROOT trong machines.json (theo máy) hoặc .env; đường dẫn tương đối
+// tính từ thư mục project. Không đặt -> folder tele_portable_data_2PF nằm CẠNH project.
+const TG_PORTABLE_ROOT = path.resolve(__dirname, String(process.env.TG_PORTABLE_ROOT || '').trim() || path.join('..', 'tele_portable_data_2PF'));
+process.env.TG_PORTABLE_ROOT = TG_PORTABLE_ROOT; // script (telv1_loginWeb.js) chạy trong cùng process -> đọc lại đúng giá trị này
 const SCRIPTS_DIR = path.join(__dirname, 'scripts'); // your own helper .js files live here
+const SCRIPT_SUBDIRS = ['common', 'xlv', 'dislv', 'telv', 'needToSet']; // thư mục con trong scripts/ -- editor liệt kê + mở/lưu được file trong đó
 // User-defined "insert at cursor" quick-snippet buttons shown above the
 // editor's tab bar -- see the /api/snippets routes below. Kept as its
 // own small JSON file (same one-array-of-objects shape as profiles.json)
@@ -335,7 +349,7 @@ function writeSnippets(snippets) {
 // Snippet thao tác mặc định (dùng scripts/xlv1_actions.js) -- nạp vào snippets.json 1 LẦN mỗi cái; id đã nạp ghi vào
 // snippets_seeded.json nên bạn xoá nút nào thì nó không tự hiện lại. Thêm snippet mới vào list này = lần chạy server sau tự có nút.
 const DEFAULT_SNIPPETS = [
-  ['act_require', 'Actions: require', "const { useLog, isShown, waitEl, waitGone, waitAny, scrollEl, hoverEl, clickEl, typeEl, getText, pause, whileHandle, clickNewTab, closeOtherTabs, dblClickEl, rightClickEl, checkEl } = require('./xlv1_actions');\nuseLog(log);\n"],
+  ['act_require', 'Actions: require', "const { useLog, isShown, waitEl, waitGone, waitAny, scrollEl, hoverEl, clickEl, typeEl, getText, pause, whileHandle, clickNewTab, closeOtherTabs, dblClickEl, rightClickEl, checkEl } = require('common/xlv1_actions');\nuseLog(log);\n"],
   ['act_click', 'Click', "await clickEl(page.locator('SELECTOR'));\n"],
   ['act_type', 'Input', "await typeEl(page.locator('SELECTOR'), 'TEXT');\n"],
   ['act_type_enter', 'Input + Enter', "await typeEl(page.locator('SELECTOR'), 'TEXT', { enter: true });\n"],
@@ -416,8 +430,27 @@ function effectiveGpuOf(p) {
 // -------------------------------------------------------------------
 // API: list all profiles (with live running/stopped status merged in)
 // -------------------------------------------------------------------
+// Tên các extension ngẫu nhiên của 1 profile (đọc từ random-extensions.json, tên lấy từ manifest -- cache theo đường dẫn cho nhẹ)
+const extNameCache = new Map();
+function randomExtNames(profileId) {
+  const rnd = readRandomExt();
+  const a = rnd.assign[profileId];
+  if (!a) return null;
+  const names = [];
+  for (const p of rnd.pool) {
+    let info = extNameCache.get(p);
+    if (!info || Date.now() - info.t > 60000) { info = { t: Date.now(), i: EXT.inspectExtension(p, DATA_DIR) }; extNameCache.set(p, info); }
+    if (info.i.ok && a.keys.includes(EXT.keyOf(info.i))) names.push(`${info.i.name} ${info.i.version}`);
+  }
+  return names;
+}
+
 app.get('/api/profiles', (req, res) => {
   const profiles = readProfiles();
+  // 2 profile trỏ CÙNG 1 folder Portable = dùng chung 1 account Telegram -> thẻ profile báo đỏ
+  const tgOf = new Map(profiles.map((p) => [p.id, tgPortableOf(p)]));
+  const tgCount = new Map();
+  for (const t of tgOf.values()) if (t) { const k = path.resolve(t.dir).toLowerCase(); tgCount.set(k, (tgCount.get(k) || 0) + 1); }
   const withStatus = profiles.map((p) => ({
     ...p,
     running: Boolean(runningContexts[p.id]),
@@ -427,6 +460,8 @@ app.get('/api/profiles', (req, res) => {
     effectiveEngineMode: CHROME_PATH ? 'chrome-portable-global' : p.engineMode,
     effectiveGpu: effectiveGpuOf(p), // GPU giả đã chọn lại cho hợp máy này (xem adaptGpuToHost)
     dataPath: path.join(PROFILES_ROOT, p.id), // folder trình duyệt của profile -- nút 📁 ở Home
+    randomExtensions: randomExtNames(p.id), // extension ngẫu nhiên đã chia cho profile (null = chưa bốc, bốc ở lần mở đầu)
+    tgPortableEff: tgOf.get(p.id) && { ...tgOf.get(p.id), dup: tgCount.get(path.resolve(tgOf.get(p.id).dir).toLowerCase()) > 1 }, // folder Telegram Portable gắn với profile -- nút ✈ / ✎ ở Home
   }));
   res.json(withStatus);
 });
@@ -444,6 +479,394 @@ app.post('/api/profiles/:id/open-folder', (req, res) => {
     res.json({ ok: true, path: dir });
   } catch (err) { res.status(500).json({ error: `Không mở được folder ${dir}: ${err.message}`, path: dir }); }
 });
+
+// ---- ✈ Telegram Portable gắn với profile (dùng chung cho MỌI profile: Brave profile X <-> Telegram Portable X) ----
+// profile.tgPortable = đường dẫn ĐẦY ĐỦ tới folder Portable (VD C:\...\tele_portable_data_2PF\2) -- sửa bằng nút ✎ ở thẻ profile.
+// Chưa gắn -> tự nhận theo số cuối tên profile: Brave_P_<X> -> <TG_PORTABLE_ROOT>\<X> (nếu folder có thật).
+// Cấu trúc 1 folder Portable: <dir>\Telegram (workdir) ; exe dùng chung ở <folder cha>\_Base_Telegram_File\Telegram.exe
+const tgWorkdir = (dir) => path.join(dir, 'Telegram');
+const tgExeFor = (dir) => path.join(path.dirname(dir), '_Base_Telegram_File', 'Telegram.exe');
+const tgDirOk = (dir) => typeof dir === 'string' && path.isAbsolute(dir) && !/["%^&|<>]/.test(dir) && fs.existsSync(tgWorkdir(dir)) && fs.existsSync(tgExeFor(dir));
+// Link theo Excel: cột TG_FOLDER_COLUMN trong config (VD GX); không đặt thì cột có tiêu đề "Tele Folder Name" -- ở dòng khớp tên profile
+// (cột tiêu đề "Ten Profile", không có thì cột A). Đọc snapshot Excel (import ở trang editor) -- đổi file thì cache tự làm mới.
+let tgExcelCache = { key: '', col: null, nameCol: null, map: new Map() };
+function tgExcelMap() {
+  let key = '';
+  try { key = [EXCEL_SNAPSHOT_FILE, path.join(DATA_DIR, 'excel-snapshot-header.json')].map((x) => fs.statSync(x).mtimeMs).join('|'); } catch (e) { return tgExcelCache = { key: '', col: null, nameCol: null, map: new Map() }; }
+  if (key === tgExcelCache.key) return tgExcelCache;
+  let header = {}, rows = [];
+  try { header = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'excel-snapshot-header.json'), 'utf-8')) || {}; rows = JSON.parse(fs.readFileSync(EXCEL_SNAPSHOT_FILE, 'utf-8')) || []; } catch (e) {}
+  const find = (rx) => (Object.entries(header).find(([, v]) => rx.test(String(v ?? '').trim())) || [])[0] || null;
+  // Cột cố định trong config (TG_FOLDER_COLUMN, VD GX) thắng; không đặt -> tìm cột có tiêu đề "Tele Folder Name"
+  const fixed = String(process.env.TG_FOLDER_COLUMN || '').trim().toUpperCase();
+  const col = /^[A-Z]{1,3}$/.test(fixed) ? fixed : find(/^tele\s*folder\s*name$/i);
+  const nameCol = find(/^t[eê]n\s*profile$/i) || 'A';
+  const map = new Map();
+  if (col) rows.forEach((r) => { const n = String((r || {})[nameCol] ?? '').trim().toLowerCase(); if (n && !map.has(n)) map.set(n, String(r[col] ?? '').trim()); });
+  return tgExcelCache = { key, col, nameCol, map };
+}
+// Thứ tự: Excel (cột "Tele Folder Name") -> sửa tay bằng ✎ (profile.tgPortable) -> số cuối tên profile. source cho thẻ profile biết link từ đâu.
+function tgPortableOf(p) {
+  const ex = tgExcelMap(), cell = ex.col ? ex.map.get(String(p.name || '').trim().toLowerCase()) : '';
+  if (cell) {
+    const dir = path.isAbsolute(cell) ? cell : path.join(TG_PORTABLE_ROOT, cell);
+    return { dir, linked: true, source: 'excel', excelCol: ex.col, exists: tgDirOk(dir) };
+  }
+  if (p.tgPortable) {
+    const dir = path.isAbsolute(p.tgPortable) ? p.tgPortable : path.join(TG_PORTABLE_ROOT, p.tgPortable); // bản cũ lưu tên folder
+    return { dir, linked: true, source: 'manual', exists: tgDirOk(dir) };
+  }
+  const m = /(\d+)\s*$/.exec(p.name || '');
+  if (!m) return null;
+  const dir = path.join(TG_PORTABLE_ROOT, m[1]);
+  return { dir, linked: false, source: 'name', exists: tgDirOk(dir) };
+}
+// Tìm Telegram.exe ĐANG chạy đúng workdir này (khoá theo -workdir, không đụng Telegram Desktop cài sẵn / Portable khác)
+function findTgPid(dir) {
+  return new Promise((resolve) => {
+    // Lấy hết Telegram.exe (pid + dòng lệnh) rồi so ở đây: -workdir phải ĐÚNG folder này (\1\Telegram không khớp nhầm \10\Telegram)
+    const ps = `Get-CimInstance Win32_Process -Filter \\"Name='Telegram.exe'\\" | ForEach-Object { [string]$_.ProcessId + '|' + $_.CommandLine }`;
+    const want = path.resolve(tgWorkdir(dir)).toLowerCase();
+    exec(`powershell -NoProfile -Command "${ps}"`, { windowsHide: true, timeout: 15000 }, (err, out) => {
+      for (const line of String(out || '').split(/\r?\n/)) {
+        // -workdir có thể KHÔNG nằm cuối: Telegram tự mở lại sau khi đổi cài đặt dùng `-workdir "C:/.../Telegram/" -noupdate -tosettings`
+        const m = /^(\d+)\|.*?-workdir\s+(?:"([^"]+)"|(\S+))/i.exec(line.trim());
+        if (m && path.resolve(m[2] || m[3]).toLowerCase() === want) return resolve(parseInt(m[1], 10));
+      }
+      resolve(null);
+    });
+  });
+}
+// ✎ -> ✓: lưu đường dẫn folder Portable cho profile. Rỗng = bỏ gắn (về tự nhận theo số cuối tên).
+app.post('/api/profiles/:id/telegram-dir', (req, res) => {
+  const profiles = readProfiles();
+  const p = profiles.find((x) => x.id === req.params.id);
+  if (!p) return res.status(404).json({ error: 'Không thấy profile' });
+  const dir = String((req.body && req.body.dir) || '').trim().replace(/[\\/]+$/, '');
+  if (!dir) delete p.tgPortable;
+  else if (!tgDirOk(dir)) return res.status(400).json({ error: `Không phải folder Telegram Portable: cần có ${tgWorkdir(dir || '?')} và ${dir ? tgExeFor(dir) : '...\\_Base_Telegram_File\\Telegram.exe'}` });
+  else p.tgPortable = dir;
+  writeProfiles(profiles);
+  res.json({ ok: true, tg: tgPortableOf(p) });
+});
+// ✈: mở Telegram Portable gắn với profile. Đang chạy rồi -> chỉ đưa cửa sổ lên trước, không mở bản thứ 2.
+app.post('/api/profiles/:id/telegram', async (req, res) => {
+  const p = readProfiles().find((x) => x.id === req.params.id);
+  if (!p) return res.status(404).json({ error: 'Không thấy profile' });
+  const tg = tgPortableOf(p);
+  if (!tg || !tg.exists) return res.status(400).json({ error: tg ? `Không thấy Telegram Portable ở ${tg.dir} -- bấm ✎ để sửa đường dẫn` : 'Profile chưa gắn Telegram Portable -- bấm ✎ để nhập đường dẫn' });
+  try {
+    // Trước MỌI lần mở: proxy của Portable phải đúng config (lệch -> đóng, ghi lại, rồi mới mở). Không ghi được -> KHÔNG mở.
+    const px = await ensureTgProxy(p, { reopen: false });
+    if (!px.ok) return res.status(400).json({ error: `Chưa mở Telegram: ${px.error}` });
+    const pid = await findTgPid(tg.dir);
+    if (pid) { // đã mở: đưa cửa sổ lên trước (như bấm vào taskbar)
+      exec(`powershell -NoProfile -Command "(New-Object -ComObject WScript.Shell).AppActivate(${pid}) | Out-Null"`, { windowsHide: true }, () => {});
+      guardTg(tg.dir);
+      return res.json({ ok: true, dir: tg.dir, alreadyRunning: true, pid, proxy: px });
+    }
+    startTg(tg.dir);
+    res.json({ ok: true, dir: tg.dir, started: true, proxy: px });
+  } catch (err) { res.status(500).json({ error: `Không mở được Telegram Portable: ${err.message}` }); }
+});
+
+// -------------------------------------------------------------------
+// Proxy của Telegram Portable (nút "Change Tele proxy…" ở thanh chọn + tự kiểm tra trước mọi thao tác với Portable)
+//   Proxy ĐÚNG của Portable gắn với profile P:
+//     1. P.tgProxy -- dán ở bảng "Change Tele proxy…" ({ type, host, port, user, pass } hoặc { off: true } = không dùng proxy)
+//     2. chưa dán -> dùng chung proxy của chính Brave profile P (Telegram Web và Portable cùng 1 IP)
+//     3. Brave cũng không có proxy -> không ép gì (không đụng config Portable)
+//   Đổi proxy = sửa tdata\settingss lúc Telegram ĐÓNG (scripts/telv/telv_proxy.js) -- đang mở thì đóng, ghi, rồi mở lại.
+// -------------------------------------------------------------------
+const TGP = require('./scripts/telv/telv_proxy');
+// Cầu nối SOCKS5 -> HTTP CONNECT (scripts/telv/telv_bridge.js): proxy HTTP (Squid) chặn HTTP thường tới máy chủ Telegram, chỉ cho
+// đường hầm CONNECT -> Portable dùng proxy HTTP thì Telegram được đặt SOCKS5 127.0.0.1:<cổng riêng>, cầu nối đưa từng kết nối qua
+// CONNECT của đúng proxy HTTP đó (vẫn ra IP proxy). Proxy SOCKS5 dán vào bảng -> Telegram đi thẳng, không qua cầu.
+// TG_HTTP_BRIDGE=0 (machines.json / .env) = tắt cầu nối, ghi thẳng proxy HTTP vào Telegram như cũ.
+const TGB = require('./scripts/telv/telv_bridge');
+const TG_BRIDGE_ON = String(process.env.TG_HTTP_BRIDGE ?? '1').trim() !== '0';
+const TG_BRIDGE_BASE = parseInt(process.env.TG_BRIDGE_BASE_PORT, 10) || 47100; // folder N -> cổng 47100 + N
+// User/pass SOCKS5 của cầu nối: BẮT BUỘC có -- đã thử: Telegram Desktop gặp SOCKS5 user/pass rỗng thì BỎ QUA proxy, đi thẳng bằng IP
+// thật (rồi tự xoá proxy khỏi config). Mỗi Portable 1 cặp riêng, tính từ 1 khoá bí mật lưu ở <DATA_DIR>\tg-bridge.secret (không có trong git).
+let tgBridgeSecret = null;
+function tgBridgeAuth(folder) {
+  if (!tgBridgeSecret) {
+    const file = path.join(DATA_DIR, 'tg-bridge.secret');
+    try { tgBridgeSecret = fs.readFileSync(file, 'utf8').trim(); } catch (_) { /* chưa có */ }
+    if (!tgBridgeSecret) { tgBridgeSecret = crypto.randomBytes(24).toString('hex'); fs.writeFileSync(file, tgBridgeSecret); }
+  }
+  return { user: `tgp${String(folder).replace(/[^\w.-]/g, '')}`.slice(0, 40), pass: crypto.createHash('sha256').update(`${tgBridgeSecret}|${folder}`).digest('hex').slice(0, 24) };
+}
+// Proxy ghi THẬT vào Telegram cho proxy đúng px -> { target, bridgePort, auth } (bridgePort = 0 khi đi thẳng)
+function tgTargetFor(tg, px) {
+  if (!px || !TG_BRIDGE_ON || px.type !== 'http') return { target: px, bridgePort: 0, auth: null };
+  const folder = path.basename(tg.dir);
+  const bridgePort = TGB.bridgePortFor(folder, TG_BRIDGE_BASE), auth = tgBridgeAuth(folder);
+  return { target: { type: 'socks5', host: '127.0.0.1', port: bridgePort, user: auth.user, pass: auth.pass }, bridgePort, auth };
+}
+// Bật cầu nối cho Portable của profile id; proxy phía sau tra lại MỖI kết nối mới (đổi proxy ở bảng là có hiệu lực ngay)
+function startTgBridgeFor(id, bridgePort, auth) {
+  return TGB.startBridge(bridgePort, () => {
+    const p = readProfiles().find((x) => x.id === id);
+    const exp = p && expectedTgProxy(p);
+    return exp && exp.px && exp.px.type === 'http' ? exp.px : null;   // không còn proxy HTTP -> từ chối (không đi thẳng bằng IP thật)
+  }, (m) => console.log(m), auth);
+}
+// Lúc server khởi động: bật lại cầu nối cho mọi Portable đang đặt đi qua cầu (Telegram đang mở sẽ tự kết nối lại)
+setTimeout(() => {
+  if (!TG_BRIDGE_ON) return;
+  for (const p of readProfiles()) {
+    const tg = tgPortableOf(p), exp = expectedTgProxy(p);
+    if (!tg || !tg.exists || !exp.px || exp.px.type !== 'http') continue;
+    const { bridgePort, auth } = tgTargetFor(tg, exp.px);
+    startTgBridgeFor(p.id, bridgePort, auth).then(() => console.log(`[tg-bridge] ${p.name}: Portable ${path.basename(tg.dir)} -> 127.0.0.1:${bridgePort} -> HTTP ${exp.px.host}:${exp.px.port}`), (e) => console.warn(`[tg-bridge] ${p.name}: không mở được cầu nối -- ${e.message}`));
+  }
+}, 0);
+const startTg = (dir) => { // Giống StartTelegram.bat: start /MAX -> cửa sổ phóng to, kích thước ổn định cho tool đọc màn hình
+  const child = spawn('cmd.exe', ['/c', `start "" /MAX "${tgExeFor(dir)}" -workdir "${tgWorkdir(dir)}"`], { detached: true, stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true });
+  child.on('error', () => {}); child.unref();
+  guardTg(dir);
+};
+// CANH LỘ IP sau khi mở Telegram (1s, 2s, 3.5s, 6s, 10s, 20s, 40s, 60s): proxy trong config phải còn đúng; đi qua cầu nối thì Telegram chỉ được có kết nối
+// tới 127.0.0.1 -- thấy kết nối thẳng ra ngoài (Telegram bỏ qua proxy) hoặc config bị đổi -> ĐÓNG Telegram ngay, ghi lại lý do.
+const tgGuardAlerts = new Map(); // dir (lowercase) -> { at, reason } -- lần gần nhất bị đóng vì lộ IP
+function tgDirectConns(pid) {
+  return new Promise((resolve) => {
+    exec(`powershell -NoProfile -Command "Get-NetTCPConnection -OwningProcess ${pid} -State Established -ErrorAction SilentlyContinue | ForEach-Object { $_.RemoteAddress + ':' + $_.RemotePort }"`, { windowsHide: true, timeout: 15000 }, (err, out) => {
+      resolve(String(out || '').split(/\r?\n/).map((x) => x.trim()).filter((x) => x && !/^(127\.|::1:|0\.0\.0\.0)/.test(x)));
+    });
+  });
+}
+function guardTg(dir) {
+  const k = path.resolve(dir).toLowerCase();
+  const checks = [1000, 2000, 3500, 6000, 10000, 20000, 40000, 60000];
+  let i = 0, t0 = Date.now();
+  const tick = async () => {
+    try {
+      const pid = await findTgPid(dir);
+      if (!pid) return;                                                          // đã tắt -> thôi canh
+      const p = readProfiles().find((x) => { const t = tgPortableOf(x); return t && path.resolve(t.dir).toLowerCase() === k; });
+      const exp = p && expectedTgProxy(p);
+      if (exp && exp.px) {
+        const tt = tgTargetFor({ dir }, exp.px);
+        let reason = '';
+        try { if (!TGP.matches(TGP.readTgProxy(dir), tt.target)) reason = 'Telegram đã đổi / xoá proxy trong config'; } catch (e) { reason = `không đọc được config (${e.message})`; }
+        if (!reason && tt.bridgePort) { const direct = await tgDirectConns(pid); if (direct.length) reason = `có kết nối thẳng ra ngoài không qua cầu nối: ${direct.join(', ')}`; }
+        if (reason) {
+          await new Promise((r) => exec(`powershell -NoProfile -Command "Stop-Process -Id ${pid} -Force"`, { windowsHide: true, timeout: 15000 }, () => r()));
+          tgGuardAlerts.set(k, { at: new Date().toISOString(), reason });
+          console.warn(`[tg-guard] ĐÃ ĐÓNG Telegram Portable ${dir} -- ${reason}`);
+          return;
+        }
+      }
+    } catch (e) { console.warn(`[tg-guard] ${dir}: ${e.message}`); }
+    if (++i < checks.length) setTimeout(tick, Math.max(0, checks[i] - (Date.now() - t0)));
+  };
+  setTimeout(tick, checks[0]);
+}
+// Đóng Telegram Portable gắn với profile (khi Brave của profile đóng). Không đóng nếu 1 profile KHÁC đang mở cũng dùng Portable này.
+async function closeTgPortableOfProfile(id) {
+  const p = readProfiles().find((x) => x.id === id);
+  const tg = p && tgPortableOf(p);
+  if (!tg || !tg.exists) return false;
+  const k = path.resolve(tg.dir).toLowerCase();
+  const shared = Object.keys(runningContexts).some((oid) => {
+    if (oid === id) return false;
+    const op = readProfiles().find((x) => x.id === oid); const ot = op && tgPortableOf(op);
+    return ot && path.resolve(ot.dir).toLowerCase() === k;
+  });
+  if (shared) { console.log(`[tg-close] ${p.name}: Portable ${tg.dir} còn profile khác đang dùng -- để nguyên`); return false; }
+  const closed = await stopTg(tg.dir);
+  if (closed) {
+    console.log(`[tg-close] ${p.name}: đã đóng Telegram Portable ${tg.dir}`);
+    if (queue.resultsById && queue.resultsById[id]) queueLog(`Đã đóng Telegram Portable của "${p.name}" (Brave đã đóng)`, id, p.name);
+  }
+  return closed;
+}
+async function stopTg(dir) { // đóng ĐÚNG Telegram của folder này (khớp -workdir), chờ tới khi tắt hẳn
+  const pid = await findTgPid(dir);
+  if (!pid) return false;
+  await new Promise((r) => exec(`powershell -NoProfile -Command "Stop-Process -Id ${pid} -Force"`, { windowsHide: true, timeout: 15000 }, () => r()));
+  for (let i = 0; i < 40 && await findTgPid(dir); i++) await new Promise((r) => setTimeout(r, 250));
+  if (await findTgPid(dir)) throw new Error('Không đóng được Telegram Portable để đổi proxy');
+  await new Promise((r) => setTimeout(r, 600)); // để Windows nhả file config
+  return true;
+}
+// 🌐 ở thẻ profile: đo IP ra ngoài THẬT của Telegram Portable gắn với profile. Đọc proxy ĐANG nằm trong config Telegram (kể cả khi
+// người dùng tự sửa trong Settings), mở 1 kết nối đi đúng proxy đó (cùng host / cổng / user / pass) rồi hỏi ipinfo.io. Không đụng vào
+// Telegram. Proxy trong Telegram lệch với proxy server đã lưu cho profile -> đo cả 2 và báo lệch. Telegram đang mở thì kèm các kết nối
+// của nó: có kết nối thẳng ra ngoài (không qua 127.0.0.1) = LỘ IP.
+const TGIP = require('./scripts/telv/telv_checkIp');
+app.post('/api/profiles/:id/tg-ip', async (req, res) => {
+  const p = readProfiles().find((x) => x.id === req.params.id);
+  if (!p) return res.status(404).json({ error: 'Không thấy profile' });
+  const tg = tgPortableOf(p);
+  if (!tg || !tg.exists) return res.status(400).json({ error: 'Profile chưa gắn Telegram Portable (hoặc không thấy folder)' });
+  const folder = path.basename(tg.dir);
+  const exp = expectedTgProxy(p);
+  const tt = exp.px ? tgTargetFor(tg, exp.px) : { target: null, bridgePort: 0, auth: null };
+  if (tt.bridgePort) { try { await startTgBridgeFor(p.id, tt.bridgePort, tt.auth); } catch (_) { /* đo sẽ báo lỗi */ } }
+  // 1. Proxy ĐANG nằm trong Telegram (file tdata\settingss -- Telegram tự ghi lại ngay khi đổi trong Settings)
+  let blk = null, cfgErr = '';
+  try { blk = TGP.readTgProxy(tg.dir); } catch (e) { cfgErr = e.message; }
+  const s = blk && blk.settings === 1 ? blk.selected : null;
+  const actualPx = s && (s.type === 1 || s.type === 2) ? { type: s.type === 1 ? 'socks5' : 'http', host: s.host, port: s.port, user: s.user, pass: s.pass } : null;
+  // Cổng 127.0.0.1:<x> là cầu nối của profile nào (Telegram có thể bị trỏ nhầm sang cầu nối của profile khác)
+  const bridgeOwner = (port) => {
+    for (const q of readProfiles()) {
+      const t = tgPortableOf(q), e = t && t.exists && expectedTgProxy(q);
+      if (e && e.px && tgTargetFor(t, e.px).bridgePort === port) return `${q.name} -- Portable ${path.basename(t.dir)}, đi tiếp ${e.px.type.toUpperCase()} ${e.px.host}:${e.px.port}`;
+    }
+    return 'không phải cầu nối của profile nào';
+  };
+  const route = (px) => (/^(127\.0\.0\.1|localhost)$/i.test(px.host) ? `cầu nối 127.0.0.1:${px.port} (${bridgeOwner(px.port)})` : `${px.type.toUpperCase()} ${px.host}:${px.port}`);
+  const measure = async (px) => { try { return { route: route(px), ...(await TGIP.checkIp(px)) }; } catch (e) { return { route: route(px), error: e.message }; } };
+  // 2. Kết nối mạng thật của tiến trình Telegram
+  const pid = await findTgPid(tg.dir);
+  let conns = null;
+  if (pid) {
+    const all = await new Promise((resolve) => exec(`powershell -NoProfile -Command "Get-NetTCPConnection -OwningProcess ${pid} -State Established -ErrorAction SilentlyContinue | ForEach-Object { $_.RemoteAddress + ':' + $_.RemotePort }"`, { windowsHide: true, timeout: 15000 }, (err, out) => resolve(String(out || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean))));
+    conns = { local: all.filter((x) => /^127\./.test(x)), direct: all.filter((x) => !/^(127\.|::1:|0\.0\.0\.0)/.test(x)) };
+  }
+  const actual = actualPx ? await measure(actualPx)
+    : { route: cfgErr ? `không đọc được config (${cfgErr})` : !blk || blk.settings !== 1 ? 'Telegram đang KHÔNG dùng proxy (mạng thật -- firewall bật thì bị chặn)' : `proxy kiểu ${s && s.type === 3 ? 'MTProto' : 'lạ'} -- không đo được`, error: 'không có proxy để đo' };
+  // 3. Proxy server đã LƯU cho profile -- lệch với Telegram thì đo luôn để so (bấm ✈ / chạy script sẽ ghi lại theo cái này)
+  const mismatch = !!(blk && exp.source !== 'none' && exp.source !== 'bad' && !TGP.matches(blk, tt.target));
+  const saved = !mismatch ? null : tt.target ? await measure(tt.target) : { route: exp.source === 'off' ? 'TẮT proxy' : exp.error || 'không có', error: 'không có proxy để đo' };
+  const bridgeHealth = actualPx && /^127./.test(actualPx.host) ? TGB.bridgeHealth(actualPx.port) : null; // proxy phía sau cầu nối đang lỗi liên tiếp?
+  res.json({ ok: true, folder, running: !!pid, conns, actual, mismatch, saved, savedSource: exp.source, bridgeHealth });
+});
+// Dòng proxy dán vào bảng -> { type, host, port, user, pass } | { off: true } | null (dòng trống = giữ nguyên)
+// Nhận: host:port | host:port:user:pass | user:pass@host:port | http://… / socks5://… (có hoặc không user:pass@) | off / none / tắt
+function parseTgProxyLine(line) {
+  let t = String(line || '').trim();
+  if (!t) return null;
+  if (/^(off|none|tat|tắt|no|-)$/i.test(t)) return { off: true };
+  let type = 'http';
+  const sch = /^(https?|socks5h?|socks):\/\//i.exec(t);
+  if (sch) { type = /^socks/i.test(sch[1]) ? 'socks5' : 'http'; t = t.slice(sch[0].length); }
+  t = t.replace(/\/+$/, '');
+  let user = '', pass = '', hostPort = t;
+  const at = t.lastIndexOf('@');
+  if (at >= 0) { const cred = t.slice(0, at); hostPort = t.slice(at + 1); const c = cred.indexOf(':'); user = c >= 0 ? cred.slice(0, c) : cred; pass = c >= 0 ? cred.slice(c + 1) : ''; }
+  const parts = hostPort.split(':');
+  if (at < 0 && parts.length === 4) { [, , user, pass] = parts; }
+  else if (parts.length !== 2) throw new Error('Không hiểu dòng proxy (dùng host:port hoặc host:port:user:pass)');
+  const host = parts[0].trim(), port = parseInt(parts[1], 10);
+  if (!host || !Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Proxy thiếu host hoặc port sai');
+  // 127.0.0.1 là cầu nối do server TỰ ghi vào Telegram -- ở bảng phải nhập proxy THẬT. Nhập 127.0.0.1 = cầu nối trỏ vào chính nó / cầu nối
+  // của Portable khác -> Telegram mất mạng hoặc đi chung IP với profile khác.
+  if (/^(127\.\d+\.\d+\.\d+|localhost|::1|\[::1\]|0\.0\.0\.0)$/i.test(host)) throw new Error('Không nhập 127.0.0.1 -- nhập proxy THẬT (host:port:user:pass). Server tự đặt Telegram đi qua cầu nối 127.0.0.1:<cổng riêng> với user / pass riêng của Portable đó.');
+  try { user = decodeURIComponent(user); pass = decodeURIComponent(pass); } catch (_) { /* giữ nguyên */ }
+  return { type, host, port, user, pass };
+}
+function expectedTgProxy(p) { // -> { px: {...}|null, source } ; px null + source 'off' = phải TẮT ; source 'none' = không ép
+  if (p.tgProxy) return p.tgProxy.off ? { px: null, source: 'off' } : { px: p.tgProxy, source: 'manual' };
+  if (p.proxyServer) {
+    try {
+      const u = new URL(/^[a-z0-9]+:\/\//i.test(p.proxyServer) ? p.proxyServer : `http://${p.proxyServer}`);
+      return { px: { type: /^socks/i.test(u.protocol) ? 'socks5' : 'http', host: u.hostname, port: parseInt(u.port, 10) || 80, user: p.proxyUsername || decodeURIComponent(u.username || ''), pass: p.proxyPassword || decodeURIComponent(u.password || '') }, source: 'brave' };
+    } catch (_) { return { px: null, source: 'bad', error: 'Proxy của Brave profile không đọc được' }; }
+  }
+  return { px: null, source: 'none' };
+}
+const describePx = (px, bridgePort) => (px ? TGP.describe({ settings: 1, selected: { type: px.type === 'socks5' ? 1 : 2, host: px.host, port: px.port, user: px.user, pass: px.pass } }) + (bridgePort ? ` (Telegram đi qua cầu nối 127.0.0.1:${bridgePort})` : '') : 'TẮT (không dùng proxy)');
+const tgLocks = new Map(); // mỗi folder Portable 1 việc 1 lúc (2 thao tác cùng ghi settingss là hỏng)
+function withTgLock(dir, fn) {
+  const k = path.resolve(dir).toLowerCase();
+  const job = (tgLocks.get(k) || Promise.resolve()).then(fn, fn);
+  tgLocks.set(k, job.catch(() => {}));
+  return job;
+}
+// Đảm bảo Portable của profile đang dùng ĐÚNG proxy config. -> { ok, changed, source, expected, current, error }
+// reopen: Telegram đang mở mà phải đóng để ghi -> ghi xong mở lại.
+// start: Portable chưa mở thì mở luôn (script cần Portable đang chạy để đọc số / mã)
+async function ensureTgProxy(p, { reopen = true, start = false } = {}) {
+  const r = await ensureTgProxyOnly(p, { reopen });
+  const tg = tgPortableOf(p);
+  if (r.ok && start && tg && !(await findTgPid(tg.dir))) {
+    const k = path.resolve(tg.dir).toLowerCase(); tgGuardAlerts.delete(k);
+    startTg(tg.dir); r.started = true; await new Promise((x) => setTimeout(x, 9000));
+    const alert = tgGuardAlerts.get(k);
+    if (alert) return { ok: false, error: `Telegram bị đóng vì có nguy cơ lộ IP thật: ${alert.reason}` };
+  }
+  return r;
+}
+function ensureTgProxyOnly(p, { reopen = true } = {}) {
+  const tg = tgPortableOf(p);
+  if (!tg || !tg.exists) return Promise.resolve({ ok: false, error: 'Profile chưa gắn Telegram Portable có thật' });
+  return withTgLock(tg.dir, async () => {
+    const exp = expectedTgProxy(p);
+    if (exp.source === 'bad') return { ok: false, error: exp.error };
+    if (exp.source === 'none') return { ok: true, changed: false, source: 'none', expected: '(chưa có proxy nào trong config -- để nguyên)' };
+    const { target, bridgePort, auth } = tgTargetFor(tg, exp.px);
+    if (bridgePort) { try { await startTgBridgeFor(p.id, bridgePort, auth); } catch (e) { return { ok: false, error: `Không mở được cầu nối 127.0.0.1:${bridgePort}: ${e.message}` }; } }
+    let blk;
+    try { blk = TGP.readTgProxy(tg.dir); } catch (e) { return { ok: false, error: `Không đọc được proxy của Portable: ${e.message}` }; }
+    if (TGP.matches(blk, target)) return { ok: true, changed: false, source: exp.source, expected: describePx(exp.px, bridgePort), current: TGP.describe(blk) };
+    let wasRunning = false;
+    try {
+      wasRunning = await stopTg(tg.dir);
+      blk = TGP.writeTgProxy(tg.dir, target);
+    } catch (e) {
+      if (wasRunning && reopen) startTg(tg.dir); // ghi lỗi -> config cũ được giữ nguyên/khôi phục; mở lại như trước
+      return { ok: false, error: `Không đổi được proxy: ${e.message}` };
+    }
+    if (wasRunning && reopen) { startTg(tg.dir); await new Promise((r) => setTimeout(r, 2500)); }
+    console.log(`[tg-proxy] ${p.name}: đã đổi proxy Portable ${tg.dir} -> ${describePx(exp.px, bridgePort)}${wasRunning ? (reopen ? ' (đã đóng rồi mở lại)' : ' (đã đóng)') : ''}`);
+    return { ok: true, changed: true, reopened: wasRunning && reopen, source: exp.source, expected: describePx(exp.px, bridgePort), current: TGP.describe(blk) };
+  });
+}
+// Bảng "Change Tele proxy…": các profile đang chọn (đúng thứ tự gửi lên) + Portable đã link + proxy đang có / proxy đúng
+app.post('/api/tg-proxy/status', (req, res) => {
+  const ids = Array.isArray(req.body && req.body.ids) ? req.body.ids : [];
+  const profiles = readProfiles();
+  let folders = [];
+  try { folders = fs.readdirSync(TG_PORTABLE_ROOT, { withFileTypes: true }).filter((e) => e.isDirectory() && tgDirOk(path.join(TG_PORTABLE_ROOT, e.name))).map((e) => e.name); } catch (_) {}
+  const allDirs = new Map();
+  for (const p of profiles) { const t = tgPortableOf(p); if (t) { const k = path.resolve(t.dir).toLowerCase(); allDirs.set(k, (allDirs.get(k) || 0) + 1); } }
+  const rows = ids.map((id) => {
+    const p = profiles.find((x) => x.id === id);
+    if (!p) return { id, error: 'Không thấy profile' };
+    const tg = tgPortableOf(p), exp = expectedTgProxy(p);
+    const tt = tg && exp.px ? tgTargetFor(tg, exp.px) : { target: exp.px, bridgePort: 0 };
+    // line: proxy THẬT đang áp cho Portable này, đúng dạng gõ ở ô "Proxy mới" (host:port:user:pass / socks5://... / off) -- bảng điền
+    // sẵn vào ô để thấy ngay đang dùng proxy nào; Save chỉ gửi ô bị sửa khác giá trị này (không sửa = giữ nguyên chế độ, kể cả "theo Brave").
+    const line = exp.source === 'off' ? 'off' : exp.px ? `${exp.px.type === 'socks5' ? 'socks5://' : ''}${exp.px.host}:${exp.px.port}${exp.px.user || exp.px.pass ? `:${exp.px.user}:${exp.px.pass}` : ''}` : '';
+    const row = { id, name: p.name, dir: tg ? tg.dir : '', folder: tg ? path.basename(tg.dir) : '', exists: !!(tg && tg.exists), dup: !!(tg && allDirs.get(path.resolve(tg.dir).toLowerCase()) > 1), source: exp.source, line, expected: exp.source === 'none' ? '' : exp.source === 'bad' ? exp.error : describePx(exp.px, tt.bridgePort) };
+    if (row.exists) {
+      try { const blk = TGP.readTgProxy(tg.dir); row.current = TGP.describe(blk); row.match = exp.source === 'none' ? null : exp.source === 'bad' ? false : TGP.matches(blk, tt.target); } catch (e) { row.current = `lỗi đọc: ${e.message}`; row.match = false; }
+    }
+    return row;
+  });
+  res.json({ root: TG_PORTABLE_ROOT, portableCount: folders.length, portableFolders: folders, rows });
+});
+// Save ở bảng: items = [{ id, line }] -- dòng trống bỏ qua; mỗi Portable làm lần lượt (đóng nếu đang mở -> ghi -> mở lại)
+app.post('/api/profiles/bulk-tg-proxy', async (req, res) => {
+  const items = Array.isArray(req.body && req.body.items) ? req.body.items : [];
+  const results = [];
+  const seenDir = new Set();
+  for (const it of items) {
+    const profiles = readProfiles();
+    const p = profiles.find((x) => x.id === it.id);
+    if (!p) { results.push({ id: it.id, ok: false, error: 'Không thấy profile' }); continue; }
+    let px;
+    try { px = parseTgProxyLine(it.line); } catch (e) { results.push({ id: p.id, ok: false, error: e.message }); continue; }
+    if (px === null) { results.push({ id: p.id, ok: true, skipped: true }); continue; }
+    const tg = tgPortableOf(p);
+    if (!tg || !tg.exists) { results.push({ id: p.id, ok: false, error: 'Không có folder Telegram Portable' }); continue; }
+    const k = path.resolve(tg.dir).toLowerCase();
+    if (seenDir.has(k)) { results.push({ id: p.id, ok: false, error: 'Portable này trùng với 1 hàng phía trên -- bỏ qua' }); continue; }
+    seenDir.add(k);
+    p.tgProxy = px;
+    writeProfiles(profiles);
+    const r = await ensureTgProxy(p, { reopen: true });
+    results.push({ id: p.id, ...r });
+  }
+  res.json({ results });
+});
+// Script (telv1_loginWeb.js...) gọi trước khi đụng tới Portable: page.__tgEnsureProxy()
+
 
 // -------------------------------------------------------------------
 // API: tell the frontend whether a global Chrome path is configured, so
@@ -519,12 +942,18 @@ function validScriptFilename(name) {
   // Deliberately stricter than scopedRequire's boundary check (which
   // just resolves-and-compares) because these routes also WRITE and
   // DELETE files, where a permissive filename is a much bigger foot-gun.
-  return /^[a-zA-Z0-9_-]+\.js$/.test(name);
+  // Cho phép thêm 1 cấp thư mục con cố định: common/ xlv/ dislv/ telv/ needToSet/ (VD "xlv/xlv3_loginX.js").
+  return /^(?:(?:common|xlv|dislv|telv|needToSet)\/)?[a-zA-Z0-9_-]+\.js$/.test(name);
 }
 
 // list filenames only (for the editor's "open an existing file" picker)
 app.get('/api/scripts', (req, res) => {
+  // File ở gốc scripts/ + file trong các thư mục con (hiện dạng "xlv/ten.js")
   const files = fs.readdirSync(SCRIPTS_DIR).filter((f) => f.endsWith('.js'));
+  for (const dir of SCRIPT_SUBDIRS) {
+    const full = path.join(SCRIPTS_DIR, dir);
+    if (fs.existsSync(full)) for (const f of fs.readdirSync(full)) if (f.endsWith('.js')) files.push(`${dir}/${f}`);
+  }
   res.json(files);
 });
 
@@ -547,7 +976,7 @@ app.put('/api/scripts/:name', (req, res) => {
 // which leaves the file alone -- this is the "actually remove it" action)
 app.delete('/api/scripts/:name', (req, res) => {
   if (!validScriptFilename(req.params.name)) return res.status(400).json({ error: 'Invalid filename' });
-  if (req.params.name === 'helpers.js') return res.status(400).json({ error: "helpers.js ships as the example -- rename your own file instead of deleting it" });
+  if (req.params.name === 'common/helpers.js') return res.status(400).json({ error: "helpers.js ships as the example -- rename your own file instead of deleting it" });
   if (req.params.name === 'main.js') return res.status(400).json({ error: "main.js là file chạy mặc định của queue -- không xoá được, chỉ xoá nội dung bên trong" });
   const filePath = path.join(SCRIPTS_DIR, req.params.name);
   if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
@@ -636,7 +1065,7 @@ app.post('/api/open-in-vscode', (req, res) => {
 // scripts/xlv1_homeBrowseCounter.js). Xoá xong thì lần chạy sau mọi task đều được coi là chưa làm.
 // -------------------------------------------------------------------
 app.get('/api/home-tasks', (req, res) => {
-  try { res.json(require('./scripts/xlv1_homeBrowseCounter').summarizeAllTasks()); }
+  try { res.json(require('./scripts/xlv/xlv1_homeBrowseCounter').summarizeAllTasks()); }
   catch (err) { res.status(500).json({ error: err.message }); }
 });
 // Nút "Update Task State": đọc danh sách task ĐANG có trong code (dòng `const functions = [...]` trong runRandom của
@@ -644,17 +1073,17 @@ app.get('/api/home-tasks', (req, res) => {
 // còn thiếu task nào / Done toàn bộ. Chỉ đọc, không ghi gì -- lúc chạy interactX cũng tự gộp đúng như vậy, nút này chỉ để xem.
 app.get('/api/home-tasks/state', (req, res) => {
   try {
-    const file = path.join(__dirname, 'scripts', 'xlv3_Interactx.js');
+    const file = path.join(__dirname, 'scripts', 'xlv', 'xlv3_Interactx.js');
     const m = fs.readFileSync(file, 'utf-8').match(/^\s*const functions\s*=\s*\[([^\]]*)\]/m);
     if (!m) return res.status(400).json({ error: 'Không tìm thấy dòng "const functions = [...]" trong scripts/xlv3_Interactx.js' });
     const tasks = m[1].split(',').map((s) => s.trim()).filter((s) => /^[\w$]+$/.test(s));
     let usernames = [];
     try { usernames = JSON.parse(fs.readFileSync(EXCEL_SNAPSHOT_FILE, 'utf-8')).map((r) => r && r.D); } catch (e) {}
-    res.json({ tasks, accounts: require('./scripts/xlv1_homeBrowseCounter').taskStateAll(tasks, usernames) });
+    res.json({ tasks, accounts: require('./scripts/xlv/xlv1_homeBrowseCounter').taskStateAll(tasks, usernames) });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 app.post('/api/home-tasks/reset', (req, res) => {
-  try { res.json({ success: true, ...require('./scripts/xlv1_homeBrowseCounter').resetAllTasks() }); }
+  try { res.json({ success: true, ...require('./scripts/xlv/xlv1_homeBrowseCounter').resetAllTasks() }); }
   catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -770,15 +1199,108 @@ function readGlobalExtensionPaths() {
   }
 }
 
+// Extension NGẪU NHIÊN: danh sách "pool" + tổ hợp đã bốc cho từng profile (bốc 1 lần ở lần mở đầu, giữ cố định -- xem extensions.js)
+const RANDOM_EXTENSIONS_FILE = path.join(DATA_DIR, 'random-extensions.json');
+function readRandomExt() {
+  try {
+    const j = JSON.parse(fs.readFileSync(RANDOM_EXTENSIONS_FILE, 'utf-8'));
+    return { pool: Array.isArray(j.pool) ? j.pool : [], onDemand: Array.isArray(j.onDemand) ? j.onDemand : [], assign: j.assign || {} };
+  } catch {
+    return { pool: [], onDemand: [], assign: {} };
+  }
+}
+function writeRandomExt(st) {
+  fs.writeFileSync(RANDOM_EXTENSIONS_FILE, JSON.stringify(st, null, 2));
+}
+
+// Trạng thái cho bảng Extensions: mỗi đường dẫn kèm kết quả kiểm tra + số profile đang được chia từng extension ngẫu nhiên
+function extensionsState() {
+  const extensionPaths = readGlobalExtensionPaths();
+  const rnd = readRandomExt();
+  const info = {};
+  for (const p of [...extensionPaths, ...rnd.pool, ...rnd.onDemand]) info[p] = EXT.inspectExtension(p, DATA_DIR);
+  const globalKeys = new Set(extensionPaths.map((p) => info[p].ok && EXT.keyOf(info[p])).filter(Boolean));
+  for (const p of rnd.pool) {
+    if (info[p].ok && globalKeys.has(EXT.keyOf(info[p]))) info[p].warnings.push('đã có ở mục Extension chung -- mục ngẫu nhiên sẽ bỏ qua');
+    const k = info[p].ok ? EXT.keyOf(info[p]) : null;
+    info[p].profiles = k ? Object.values(rnd.assign).filter((a) => a.keys.includes(k)).length : 0;
+  }
+  return { extensionPaths, randomExtensionPaths: rnd.pool, onDemandExtensionPaths: rnd.onDemand, info, assignedProfiles: Object.keys(rnd.assign).length };
+}
+
 app.get('/api/global-extensions', (req, res) => {
-  res.json({ extensionPaths: readGlobalExtensionPaths() });
+  res.json(extensionsState());
+});
+
+// Kiểm tra ngay các đường dẫn đang gõ trong bảng Extensions (chưa lưu) -- chỉ đọc manifest, không tạo/sửa gì
+app.post('/api/extensions/inspect', (req, res) => {
+  const info = {};
+  for (const p of normalizeExtensionPaths(req.body.paths)) info[p] = EXT.inspectExtension(p, DATA_DIR);
+  res.json({ info });
 });
 
 app.post('/api/global-extensions', (req, res) => {
   const extensionPaths = normalizeExtensionPaths(req.body.extensionPaths);
   fs.writeFileSync(GLOBAL_EXTENSIONS_FILE, JSON.stringify(extensionPaths));
-  res.json({ extensionPaths });
+  if (req.body.randomExtensionPaths !== undefined || req.body.onDemandExtensionPaths !== undefined) {
+    const rnd = readRandomExt();
+    if (req.body.randomExtensionPaths !== undefined) rnd.pool = normalizeExtensionPaths(req.body.randomExtensionPaths);
+    if (req.body.onDemandExtensionPaths !== undefined) rnd.onDemand = normalizeExtensionPaths(req.body.onDemandExtensionPaths);
+    writeRandomExt(rnd);
+  }
+  res.json(extensionsState());
 });
+
+// Danh sách thư mục extension SẼ NẠP cho 1 profile = chung + phần ngẫu nhiên của profile đó (bốc lần đầu nếu chưa có).
+// Trả về đường dẫn nạp được (bản sạch nếu bản gốc có _metadata), bỏ qua cái lỗi.
+function extensionsForProfile(profileId, log = console.warn) {
+  const out = [];
+  const keys = new Set();
+  const add = (info, from) => {
+    if (!info.ok) { log(`Extension ${from} lỗi, bỏ qua: ${info.path} -- ${info.errors.join('; ')}`); return; }
+    const k = EXT.keyOf(info);
+    if (keys.has(k)) return;
+    keys.add(k);
+    out.push(info.loadPath);
+  };
+  for (const p of readGlobalExtensionPaths()) add(EXT.inspectExtension(p, DATA_DIR, { makeClean: true }), 'chung');
+  const rnd = readRandomExt();
+  if (rnd.pool.length) {
+    const infos = rnd.pool.map((p) => EXT.inspectExtension(p, DATA_DIR, { makeClean: true })).filter((i) => i.ok && !keys.has(EXT.keyOf(i)));
+    const { keys: picked, changed } = EXT.assignRandom(rnd, profileId, infos);
+    if (changed) writeRandomExt(rnd);
+    for (const i of infos) if (picked.includes(EXT.keyOf(i))) add(i, 'ngẫu nhiên');
+  }
+  // "Bật khi cần" (VD YesCaptcha): luôn nạp, nhưng mở profile xong server tự TẮT (ensureOnDemandOff) -- script bật khi gặp việc
+  out.onDemandIds = [];
+  for (const p of rnd.onDemand) {
+    const i = EXT.inspectExtension(p, DATA_DIR, { makeClean: true });
+    if (!i.ok) { add(i, 'bật khi cần'); continue; }
+    if (!i.id) { log(`Extension bật khi cần không có "key" (không biết ID để tắt) -- bỏ qua: ${p}`); continue; }
+    if (keys.has(EXT.keyOf(i))) continue;
+    add(i, 'bật khi cần');
+    out.onDemandIds.push(i.id);
+  }
+  return out;
+}
+
+// Mở profile xong: extension "bật khi cần" phải đang TẮT. Brave nhớ trạng thái tắt (Secure Preferences: disable_reasons có 1 = người
+// dùng tắt) -> lần sau khỏi làm. Chưa tắt (lần đầu nạp / script quên tắt) thì bấm công tắc ở brave://extensions như người.
+async function ensureOnDemandOff(profileId, context, ids) {
+  if (!ids || !ids.length) return;
+  const prefsFile = path.join(PROFILES_ROOT, profileId, 'Default', 'Secure Preferences');
+  const { setExtensionEnabled } = require('./scripts/common/xlv1_extToggle');
+  for (const extId of ids) {
+    let off = false;
+    for (let t = 0; t < 6 && !off; t++) { // Brave ghi file sau khi nạp vài giây
+      try { off = (JSON.parse(fs.readFileSync(prefsFile, 'utf8')).extensions.settings[extId].disable_reasons || []).length > 0; } catch { /* chưa ghi */ }
+      if (!off) await new Promise((r) => setTimeout(r, 500));
+    }
+    if (off) continue;
+    const ok = await setExtensionEnabled(context, extId, false, (m) => console.log(`[${profileId}] ${m}`));
+    if (!ok) console.warn(`[${profileId}] KHÔNG tắt được extension bật-khi-cần ${extId} -- đang BẬT, web dò ra được`);
+  }
+}
 
 // -------------------------------------------------------------------
 // Cài đặt chụp màn hình (thư mục lưu / tiền tố / hậu tố tên file) -- nhập ở
@@ -904,6 +1426,16 @@ app.post('/api/proxy-pool', (req, res) => {
   res.json({ text, count: proxies.length, warnings });
 });
 
+// Fingerprint mới cho máy này: GPU cùng loại GPU thật (nếu đã dò được) + bộ màn hình liền mạch (fingerprint.js buildDisplay)
+const newFingerprint = () => generateFingerprint(undefined, undefined, { realGpu: REAL_GPU });
+// Fingerprint có bộ màn hình (fp.display) thì viewport của profile LẤY THEO nó -- số gõ tay ở form bị bỏ qua, vì cửa sổ phải nằm gọn trong
+// màn hình + taskbar đã chọn (gõ tay là cách đã sinh ra cửa sổ cao hơn màn hình trước đây).
+function syncViewportToDisplay(profile) {
+  const d = profile.fingerprint && profile.fingerprint.display;
+  if (d) { profile.viewportWidth = d.viewportWidth; profile.viewportHeight = d.viewportHeight; }
+  return profile;
+}
+
 function buildProfileObject(fields, nameOverride) {
   const {
     name, userAgent, viewportWidth, viewportHeight, locale, timezoneId,
@@ -911,7 +1443,7 @@ function buildProfileObject(fields, nameOverride) {
     fingerprint, autoFingerprint,
   } = fields;
 
-  return {
+  return syncViewportToDisplay({
     id: 'profile_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
     name: (nameOverride !== undefined ? nameOverride : name || '').toString().trim(),
     userAgent: userAgent || '',
@@ -934,38 +1466,53 @@ function buildProfileObject(fields, nameOverride) {
     //    not one shared fingerprint copy-pasted 200 times.
     //  - neither -> null, meaning "behave exactly like before this
     //    feature existed" (no canvas/WebGL/audio/font overrides at launch)
-    fingerprint: fingerprint ? normalizeFingerprint(fingerprint) : (autoFingerprint ? generateFingerprint() : null),
+    fingerprint: fingerprint ? normalizeFingerprint(fingerprint) : (autoFingerprint ? newFingerprint() : null),
     createdAt: new Date().toISOString(),
-  };
+  });
 }
 
 // -------------------------------------------------------------------
 // API: create a profile (just writes config -- no browser opened yet)
 // -------------------------------------------------------------------
-app.post('/api/profiles', (req, res) => {
+app.post('/api/profiles', async (req, res) => {
   if (!req.body.name || !req.body.name.trim()) {
     return res.status(400).json({ error: 'Profile name is required' });
   }
 
+  // Ô "Lấy locale / timezone theo IP của proxy" (mặc định bật): có proxy -> kiểm tra IP thoát của proxy (cùng hàm với nút Detect /
+  // Change proxy) rồi lấy locale + timezone theo đó. Không có proxy / kiểm tra lỗi -> giữ Locale / Timezone gõ ở form, không chặn việc tạo.
+  const fields = { ...req.body };
+  let localeDetectionError = null, localeFromProxy = false;
+  if (fields.useProxyLocation && fields.proxyServer && String(fields.proxyServer).trim()) {
+    try {
+      const loc = await detectLocationForProxy({ proxyServer: String(fields.proxyServer).trim(), proxyUsername: fields.proxyUsername, proxyPassword: fields.proxyPassword });
+      if (loc.timezone) fields.timezoneId = loc.timezone;
+      if (loc.suggestedLocale) fields.locale = loc.suggestedLocale;
+      localeFromProxy = !!(loc.timezone || loc.suggestedLocale);
+    } catch (err) {
+      localeDetectionError = err.message;
+    }
+  }
+
   const profiles = readProfiles();
-  const profile = buildProfileObject(req.body);
+  const profile = buildProfileObject(fields);
   profiles.push(profile);
   writeProfiles(profiles);
-  res.status(201).json(profile);
+  res.status(201).json({ ...profile, localeDetectionError, localeFromProxy });
 });
 
 // -------------------------------------------------------------------
 // API: bulk-create N profiles named sequentially from a starting number
 // (optionally prefixed), e.g. start=2, count=200, prefix="Client " ->
-// "Client 2", "Client 3", ... "Client 201". Shares locale/timezone/engine
+// "Client 2", "Client 3", ... "Client 201" (form gửi Số đầu/Số cuối, app.js
+// đổi thành startNumber + count). Tạo 1 profile ở đây = y hệt form Create:
+// cùng đi qua buildProfileObject. Shares locale/timezone/engine
 // across the whole batch -- proxies are assigned afterward via
 // /api/profiles/bulk-proxy, since a fresh batch usually doesn't have
-// proxies picked out yet. Viewport is shared too UNLESS autoFingerprint
-// is on, in which case each profile also gets its own small upward
-// jitter (see the loop below) -- otherwise a "batch of independent
-// users" all reporting the exact same viewport size would be its own
-// correlating signal, undermining the whole point of giving each one
-// its own fingerprint.
+// proxies picked out yet. Viewport: khi autoFingerprint bật (mặc định),
+// mỗi profile có bộ màn hình riêng và viewport lấy theo nó (xem
+// syncViewportToDisplay) -- ô Viewport trên form bị ẩn và bỏ qua. Chỉ khi
+// tắt fingerprint thì cả lô mới dùng chung số Viewport gõ trên form.
 // -------------------------------------------------------------------
 const BULK_CREATE_MAX = 5000; // sanity ceiling, not a real expected use size -- catches "typed an extra zero"
 
@@ -1005,28 +1552,8 @@ app.post('/api/profiles/bulk', async (req, res) => {
   const created = [];
   for (let i = 0; i < count; i++) {
     const fields = { ...sharedFields };
-    // Each profile in the batch already gets its own fingerprint when
-    // this is checked (see buildProfileObject) -- extend the same idea
-    // to viewport. Snapped to a PLAUSIBLE real value (see
-    // fingerprint.js's plausibleViewport()) rather than the typed size
-    // plus arbitrary drift -- the earlier version of this
-    // (baseWidth + Math.random()*160) produced not-quite-round numbers
-    // like 1476px that no real person types or drags to, which was
-    // itself a tell once you looked at more than one profile.
-    if (fields.autoFingerprint) {
-      // Sinh fingerprint TRƯỚC ở đây (thay vì để buildProfileObject tự
-      // sinh bên trong nó) -- để lấy đúng hostPlatform của fingerprint
-      // này cho plausibleViewport() ngay dưới, tránh lệch platform như
-      // đã sửa ở fingerprint.js. fields.fingerprint gán rồi thì
-      // buildProfileObject() sẽ NORMALIZE cái này thay vì tự sinh lại
-      // 1 cái khác -- không sinh trùng 2 lần.
-      fields.fingerprint = generateFingerprint();
-      const baseWidth = parseInt(fields.viewportWidth, 10) || 1366;
-      const baseHeight = parseInt(fields.viewportHeight, 10) || 768;
-      const snapped = plausibleViewport(baseWidth, baseHeight, `${prefix}${startNumber + i}`, fields.fingerprint.hostPlatform);
-      fields.viewportWidth = snapped.width;
-      fields.viewportHeight = snapped.height;
-    }
+    // Mỗi profile trong lô có fingerprint RIÊNG (buildProfileObject tự sinh khi autoFingerprint bật), kèm bộ màn hình riêng -- viewport
+    // tự lấy theo màn hình đó (syncViewportToDisplay), không còn "nắn" số gõ tay cho gần độ phân giải phổ biến như trước.
     const profile = buildProfileObject(fields, `${prefix}${startNumber + i}`);
     profiles.push(profile);
     created.push(profile);
@@ -1343,7 +1870,8 @@ app.post('/api/profiles/:id/fingerprint', async (req, res) => {
     fs.rmSync(profileDir, { recursive: true, force: true });
   }
 
-  profile.fingerprint = generateFingerprint();
+  profile.fingerprint = newFingerprint();
+  syncViewportToDisplay(profile); // máy mới -> màn hình / cửa sổ mới luôn
   writeProfiles(profiles);
   res.json({ fingerprint: profile.fingerprint, dataCleared: true });
 });
@@ -1558,9 +2086,8 @@ async function launchProfileById(id) {
   // of automated windows annoying to babysit:
   //   - "Save password?" bubble           -> credentials_enable_service +
   //                                           profile.password_manager_enabled
-  //   - Site "Allow notifications?" popup -> default_content_setting_values
-  //                                           .notifications = 2 (block by
-  //                                           default, no per-site prompt)
+  //   - Site "Allow notifications?" popup -> "quieter messaging" (không popup,
+  //                                           quyền vẫn "default") -- xem dưới
   //   - "Chrome didn't shut down properly / Restore pages?" infobar -- shows
   //     up whenever Chrome's own exit_type in this profile's Preferences
   //     wasn't left as "Normal" (exactly what happens if this profile's
@@ -1593,19 +2120,31 @@ async function launchProfileById(id) {
     prefs.profile.exit_type = 'Normal';
     prefs.profile.exit_cleanly = true;
     prefs.profile.default_content_setting_values = prefs.profile.default_content_setting_values || {};
-    if (fpLayersOf(profile, braveOpts(profile)).notif) prefs.profile.default_content_setting_values.notifications = 2; // 2 = block, no popup asking
-    else if (prefs.profile.default_content_setting_values.notifications === 2) delete prefs.profile.default_content_setting_values.notifications; // tầng "Chặn hỏi thông báo" tắt -> về mặc định của Chrome (hỏi)
+    // Thông báo: KHÔNG chặn sẵn nữa (chặn sẵn -> mọi trang đọc được Notification.permission = "denied" ngay từ lần đầu, Brave mới cài
+    // là "default"). Tầng "notif" bật = "hỏi nhẹ" (Use quieter messaging của Chrome / Brave): trang xin quyền thì KHÔNG hiện popup, chỉ 1
+    // biểu tượng chuông gạch nhỏ trên thanh địa chỉ -- như người dùng lờ đi không bấm gì, quyền vẫn là "default". Script không phải bấm gì.
+    // Dọn giá trị chặn (2) do bản cũ ghi vào -- nếu bạn tự chặn tay trong brave://settings thì cũng bị dọn ở lần mở sau khi tầng này bật.
+    if (prefs.profile.default_content_setting_values.notifications === 2) delete prefs.profile.default_content_setting_values.notifications;
+    prefs.profile.content_settings = prefs.profile.content_settings || {};
+    prefs.profile.content_settings.enable_quiet_permission_ui = prefs.profile.content_settings.enable_quiet_permission_ui || {};
+    prefs.profile.content_settings.enable_quiet_permission_ui.notifications = !!fpLayersOf(profile, braveOpts(profile)).notif;
     prefs.autofill = prefs.autofill || {};
     prefs.autofill.credit_card_enabled = false; // "Save card?" bubble
     // KHÔNG mở lại tab của lần trước: mỗi lần Launch chỉ có 1 tab (như mở trình duyệt mới) -- mở tiếp tab nào là do người dùng / script.
     // Brave mặc định khôi phục phiên cũ (đóng bằng nút Close của app lúc đang có 5 tab -> mở lại vẫn hiện lại đủ 5 tab). 5 = mở trang New Tab.
     prefs.session = prefs.session || {};
     prefs.session.restore_on_startup = 5;
+    // WebRTC lộ IP thật dù đã có proxy: Brave BỎ QUA cờ --force-webrtc-ip-handling-policy (đã đo: cờ có trong lệnh chạy, STUN vẫn trả IP
+    // thật của máy). Brave đọc thiết lập riêng của profile (brave://settings/privacy > WebRTC IP handling policy) -> ghi thẳng vào đây.
+    // Có proxy: chỉ cho WebRTC đi qua proxy. Không proxy: trả về mặc định (đừng để lại policy lạ -- xem chú thích ở chỗ thêm cờ bên dưới).
+    prefs.webrtc = prefs.webrtc || {};
+    if (effectiveProxyFor(id, profile).proxyServer) prefs.webrtc.ip_handling_policy = 'disable_non_proxied_udp';
+    else delete prefs.webrtc.ip_handling_policy;
 
     fs.writeFileSync(preferencesPath, JSON.stringify(prefs));
     // Chỉ đặt pref thì Brave vẫn khôi phục tab (đã thử) -> xoá luôn file phiên tab đã lưu trước khi mở. Chỉ là danh sách tab đang mở,
     // KHÔNG đụng cookie / đăng nhập / lịch sử.
-    for (const f of ['Sessions', 'Current Session', 'Current Tabs', 'Last Session', 'Last Tabs']) {
+    for (const f of ['Sessions', 'Sessions_Encrypted' /* Brave 1.102+ lưu thêm bản mã hoá ở đây */, 'Current Session', 'Current Tabs', 'Last Session', 'Last Tabs']) {
       try { fs.rmSync(path.join(defaultProfileDir, f), { recursive: true, force: true }); } catch (e) {}
     }
   } catch (err) {
@@ -1719,7 +2258,11 @@ async function launchProfileById(id) {
     // launching through this app (Playwright, WITH this flag) silently
     // refused every attempt, manual or automated, without any
     // JS-visible error at all.
-    ignoreDefaultArgs: ['--disable-extensions'],
+    // --enable-automation: LUÔN bỏ (mọi profile, bất kể tầng "Cờ khởi động của Playwright" bật hay tắt). Đã thử 03/12/2026: chỉ riêng cờ
+    // này là X chặn đăng nhập ngay sau bước username ("We've temporarily limited your login") -- cùng account, cùng IP, Brave mở tay
+    // (không cờ này) vào thẳng bước mật khẩu; thêm mỗi cờ này là bị chặn, dù JS đã giả navigator.webdriver = false. Playwright vẫn điều
+    // khiển bình thường khi thiếu cờ này (điều khiển qua --remote-debugging-pipe, không cần nó).
+    ignoreDefaultArgs: ['--disable-extensions', '--enable-automation'],
   };
 
   if (profile.userAgent && fpLayersOf(profile, braveOpts(profile)).ua) launchOptions.userAgent = profile.userAgent; // tầng "User-Agent riêng" (bảng 🧬) tắt -> dùng UA thật của Chrome
@@ -1751,6 +2294,13 @@ async function launchProfileById(id) {
     // launch instead, seeded by the profile's own id so the SAME
     // profile gets the SAME screen size on every relaunch (deterministic,
     // not re-rolled each time you open it).
+    // Fingerprint có bộ màn hình (fp.display, xem buildDisplay trong fingerprint.js): cửa sổ đúng kích thước + vị trí đã chọn lúc tạo, nằm GỌN
+    // trong màn hình trừ taskbar -> screenX/Y + outerWidth/Height (số THẬT của cửa sổ) khớp với screen / availHeight (số giả). Viewport lấy từ
+    // display chứ không từ profile.viewportWidth (lỡ bị sửa tay lệch đi thì cửa sổ vẫn không tràn khỏi màn hình).
+    if (fp.display) {
+      launchOptions.viewport = { width: fp.display.viewportWidth, height: fp.display.viewportHeight };
+      launchOptions.args.push(`--window-position=${fp.display.winX},${fp.display.winY}`);
+    }
     if (!lay.screen) { /* tầng "Kích thước màn hình" đang tắt */ } else if (fp.screenWidth && fp.screenHeight) {
       launchOptions.screen = { width: fp.screenWidth, height: fp.screenHeight };
     } else {
@@ -1866,13 +2416,9 @@ async function launchProfileById(id) {
   // khác. Không còn thử lại hướng này nữa -- flag CLI ở dưới là cơ chế
   // TỰ ĐỘNG duy nhất còn lại; Load unpacked thủ công 1 lần/profile vẫn
   // luôn là phương án chắc ăn nếu Chrome Portable không hợp tác.
-  const allExtensionPaths = readGlobalExtensionPaths();
-  if (allExtensionPaths.length) {
-    const validExtPaths = allExtensionPaths.filter((p) => {
-      const exists = fs.existsSync(p);
-      if (!exists) console.warn(`Extension path not found, skipping: ${p}`);
-      return exists;
-    });
+  // Chung + ngẫu nhiên theo profile (extensionsForProfile tự kiểm tra, bỏ cái lỗi, dùng bản sạch nếu có _metadata)
+  const validExtPaths = extensionsForProfile(id);
+  {
     if (validExtPaths.length) {
       const joined = validExtPaths.join(',');
       // CHỈ --load-extension, KHÔNG kèm --disable-extensions-except --
@@ -1973,6 +2519,7 @@ async function launchProfileById(id) {
       context.close = async (...a) => { await backupSession(id, context).catch(() => {}); return realClose(...a); };
       const sessionTimer = setInterval(() => backupSession(id, context).catch(() => {}), SESSION_EVERY_MS); // tắt cửa sổ bằng nút X / tắt máy đột ngột vẫn còn bản gần nhất
       runningContexts[id] = { context, page };
+      await ensureOnDemandOff(id, context, validExtPaths.onDemandIds).catch((e) => console.warn(`[${id}] ensureOnDemandOff: ${e.message}`));
       context.on('close', () => {
         clearInterval(sessionTimer);
         delete runningContexts[id];
@@ -1988,6 +2535,9 @@ async function launchProfileById(id) {
           delete queue.proxyById[id]; // trả lại proxy đã gán (nếu có) cùng lúc với slot
           fillQueue();
         }
+        // Brave đóng (xong / lỗi / tắt tay) -> đóng luôn Telegram Portable gắn với profile. Trừ lúc đóng giữa 2 lượt thử lại
+        // (profile sắp mở lại ngay, Portable còn dùng tiếp).
+        if (!retryingIds.has(id)) closeTgPortableOfProfile(id).catch((e) => console.warn(`[tg-close] ${id}: ${e.message}`));
       });
     } catch (innerErr) {
       // Context ĐÃ MỞ THẬT (browser process đã chạy) nhưng 1 bước sau đó
@@ -2302,13 +2852,13 @@ function firstUserFrameLocation(stack, scriptName) {
     // được gắn sourceURL (script Run modal đang chạy) -- các file thật
     // trong scripts/ (qua require()) đã đúng dòng thật ngay từ đầu,
     // không đi qua AsyncFunction nên không dính offset này.
-    const lineNo = base === scriptName ? Math.max(1, parseInt(match[2], 10) - 2) : match[2];
+    const lineNo = (base === scriptName || file === scriptName || file.endsWith(`/${scriptName}`)) ? Math.max(1, parseInt(match[2], 10) - 2) : match[2];
     return `${base}:${lineNo}`;
   }
   return null;
 }
 
-async function runScriptOnProfile(id, code, input = '', onLog = null, scriptName = 'main.js', deadlineAt = 0) {
+async function runScriptOnProfile(id, code, input = '', onLog = null, scriptName = 'main.js', deadlineAt = 0, onScriptStart = null) { // onScriptStart: gọi NGAY SAU bước xoay IP, trả mốc hết giờ (queue bắt đầu đếm script timeout từ đây)
   const running = runningContexts[id];
   if (!running) throw httpError(400, 'This profile is not running.');
   if (!code || !code.trim()) throw httpError(400, 'Write some code first.');
@@ -2407,6 +2957,9 @@ async function runScriptOnProfile(id, code, input = '', onLog = null, scriptName
   };
 
   let traced = false;
+  // TRACE (file data/TRACE có mặt): ghi cây gọi hàm + báo cáo cho lần chạy này -- xem trace.js. Không bật thì tr = null, chạy y như cũ.
+  const tr = TRACE.enabled() ? TRACE.startRun(profile ? profile.name : id, scriptName) : null;
+  if (tr) { TRACE.instrument(running.page); log(`[TRACE] Đang ghi vết lần chạy này: ${tr.dir}`); }
   try {
     clearScriptsRequireCache();
     const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
@@ -2423,14 +2976,33 @@ async function runScriptOnProfile(id, code, input = '', onLog = null, scriptName
     // lướt Home + chèn task) tự co thời gian lại cho kịp, không bị cắt ngang giữa chừng. Không đổi tham số của main.js.
     running.page.__scriptDeadlineAt = deadlineAt || 0;
     running.page.__profileId = id; // xlv1_humanInput.js: mỗi profile 1 "kiểu tay" cố định (tốc độ chuột, nhịp gõ...) theo id
+    { const p = readProfiles().find((x) => x.id === id), tg = p && tgPortableOf(p); running.page.__tgPortableDir = tg && tg.exists ? tg.dir : null; running.page.__tgEnsureProxy = () => ensureTgProxy(readProfiles().find((x) => x.id === id) || p, { reopen: true, start: true }); } // telv1_loginWeb: Telegram Portable gắn với profile này (nút ✈ / ✎ ở Home)
     const resumeRec = pauseRecorder(id); // đang Record thì tạm dừng ghi -- chuột/phím do script gửi cũng là sự kiện "thật", không thì bị ghi lẫn vào
     // Playwright trace: ghi lại từng bước (ảnh, DOM, selector khớp gì, click vào đâu) -- CHỈ lưu file khi script lỗi (xem catch bên dưới),
     // chạy xong không lỗi thì bỏ. Mở bằng: npx playwright show-trace "<file>". Tắt hẳn: PM_TRACE=0 trong .env.
     // traced: CHÍNH lần chạy này bật trace (chạy lồng -- VD ▶ Chạy thử lúc script khác đang chạy -- thì trace đang bật, để lần ngoài tự lo)
-    traced = process.env.PM_TRACE !== '0' && !running.__tracing && (running.__tracing = await running.context.tracing.start({ screenshots: true, snapshots: true }).then(() => true, () => false));
+    traced = process.env.PM_TRACE !== '0' && !running.__tracing && (running.__tracing = await running.context.tracing.start({ screenshots: true, snapshots: true, sources: !!tr }).then(() => true, () => false));
     let result;
-    try { result = await run(running.page, running.context, log, scopedRequire, input, proxyInfo, yellow); } finally { resumeRec(); }
-    if (traced) { running.__tracing = false; await running.context.tracing.stop().catch(() => {}); } // không lỗi -> bỏ trace
+    // MỌI lần chạy script đều qua bước xoay IP có kiểm tra TRƯỚC (scripts/common/xlv1_changeProxy.js): đo IP qua proxy, chặn mạng của
+    // profile tới khi có IP mới đạt (không chết, không trùng IP cũ / IP nhà), hết PROXY_MAX_ROTATE lần thì dừng. Profile nào mở lên
+    // cũng xoay (không dùng ké IP của profile khác). Lúc gọi link xoay, "đèn" của proxy chuyển ĐỎ: thao tác của mọi profile đang chạy
+    // trên cùng proxy đứng chờ, request của trang bị giữ lại -- IP mới đạt thì XANH, chạy tiếp. Tắt bước xoay: PM_PRE_ROTATE=0 trong .env.
+    // Kèm canh mạng giữa chừng: page.goto lỗi mạng / request lỗi kiểu mất proxy -> kiểm tra / xoay IP.
+    const CP = require(path.join(SCRIPTS_DIR, 'common', 'xlv1_changeProxy.js'));
+    CP.installNetGuard(running.context, proxyInfo, log);
+    const runIt = async () => {
+      if (proxyInfo.proxyServer && process.env.PM_PRE_ROTATE !== '0') await CP.changeProxy(running.context, proxyInfo, log);
+      if (onScriptStart) running.page.__scriptDeadlineAt = onScriptStart() || 0; // mốc hết giờ tính từ lúc có IP (không trừ thời gian chờ xoay)
+      return run(running.page, running.context, log, scopedRequire, input, proxyInfo, yellow);
+    };
+    try { result = await (tr ? TRACE.als.run(tr, runIt) : runIt()); } finally { resumeRec(); CP.endProxyUse(proxyInfo); }
+    if (traced && tr) { // TRACE: chạy xong không lỗi vẫn giữ trace Playwright để làm báo cáo
+      running.__tracing = false;
+      const zipPath = require('path').join(tr.dir, 'playwright.zip');
+      await running.context.tracing.stop({ path: zipPath }).catch(() => {});
+      log(`[TRACE] Báo cáo: ${TRACE.finishRun(tr, { zipPath })}`);
+    } else if (tr) log(`[TRACE] Báo cáo: ${TRACE.finishRun(tr)}`);
+    if (traced && !tr) { running.__tracing = false; await running.context.tracing.stop().catch(() => {}); } // không lỗi -> bỏ trace
     return { logs, result: result === undefined ? null : result, resultStatus };
   } catch (err) {
     if (traced) { // lỗi -> lưu trace, giữ 30 file mới nhất
@@ -2443,8 +3015,9 @@ async function runScriptOnProfile(id, code, input = '', onLog = null, scriptName
         log(`[trace] Đã lưu diễn biến lúc lỗi: ${tracePath} -- mở bằng: npx playwright show-trace "${tracePath}"`);
         const old = fs.readdirSync(traceDir).filter((f) => f.endsWith('.zip')).map((f) => ({ f, t: fs.statSync(path.join(traceDir, f)).mtimeMs })).sort((a, b) => b.t - a.t).slice(30);
         for (const o of old) fs.unlinkSync(path.join(traceDir, o.f));
+        if (tr) log(`[TRACE] Báo cáo: ${TRACE.finishRun(tr, { zipPath: tracePath, error: err })}`);
       } catch (traceErr) { log(`[trace] Không lưu được trace: ${traceErr.message}`); }
-    }
+    } else if (tr) { try { log(`[TRACE] Báo cáo: ${TRACE.finishRun(tr, { error: err })}`); } catch (_) {} }
     // Chụp màn hình cho MỌI script khi lỗi -- tập trung ở đây thay vì
     // để từng script tự lo. Trước đây chỉ vài script LOGIN
     // (xlv3_loginX.js, loginTask.js, Logintaskon.js, xlv3_loginByCookie.js)
@@ -2726,6 +3299,7 @@ async function consumePendingRecreate(id) {
       },
       oldProfile.name
     );
+    if (oldProfile.tgPortable) newProfile.tgPortable = oldProfile.tgPortable; // giữ liên kết Telegram Portable
     remaining.push(newProfile);
     writeProfiles(remaining);
 
@@ -2784,15 +3358,21 @@ async function runQueueScriptThenClose(id, name) {
       // đang chạy/lỗi liên tục hay không -- không cách nào phân biệt
       // "đang treo" với "chưa từng chạy tới" chỉ bằng cách nhìn log.
       const onLog = (line) => queueLog(line, id, name);
-      const deadlineAt = queue.scriptTimeoutMs > 0 ? Date.now() + queue.scriptTimeoutMs : 0;
-      const scriptOutcome = await (queue.scriptTimeoutMs > 0
-        ? Promise.race([
-            runScriptOnProfile(id, queue.script, input, onLog, queue.scriptName, deadlineAt),
-            new Promise((_, reject) =>
-              setTimeout(() => reject(httpError(408, `Script timed out after ${queue.scriptTimeoutMs}ms`)), queue.scriptTimeoutMs)
-            ),
-          ])
-        : runScriptOnProfile(id, queue.script, input, onLog, queue.scriptName, deadlineAt));
+      // Script timeout bắt đầu đếm SAU bước xoay IP (onScriptStart) -- chờ nhà cung cấp cho xoay (tới 3 phút với Viettel) không ăn vào
+      // thời gian chạy của profile. Bước xoay tự có giới hạn riêng (PROXY_MAX_ROTATE lần, hết thì ném lỗi).
+      let timeoutTimer = null;
+      const timeoutP = new Promise((_, reject) => { timeoutTimer = { reject }; });
+      const onScriptStart = queue.scriptTimeoutMs > 0 ? () => {
+        const ms = queue.scriptTimeoutMs;
+        timeoutTimer.t = setTimeout(() => timeoutTimer.reject(httpError(408, `Script timed out after ${ms}ms`)), ms);
+        return Date.now() + ms;
+      } : null;
+      let scriptOutcome;
+      try {
+        scriptOutcome = await (queue.scriptTimeoutMs > 0
+          ? Promise.race([runScriptOnProfile(id, queue.script, input, onLog, queue.scriptName, 0, onScriptStart), timeoutP])
+          : runScriptOnProfile(id, queue.script, input, onLog, queue.scriptName, 0));
+      } finally { if (timeoutTimer && timeoutTimer.t) clearTimeout(timeoutTimer.t); }
       // Không cần forEach `logs` ở đây nữa -- onLog ở trên đã đẩy từng
       // dòng ra real-time trong lúc script chạy rồi, forEach lại sẽ hiện
       // trùng lặp mỗi dòng 2 lần.
@@ -2811,6 +3391,14 @@ async function runQueueScriptThenClose(id, name) {
 
     const willRetry = !succeeded && attempt < maxAttempts;
     if (!willRetry) retryingIds.delete(id); // lần đóng này là lần CUỐI của chu kỳ (xong / hết lượt) -> listener 'close' trả slot + gọi fillQueue như bình thường
+
+    // TRACE đang bật + lỗi: GIỮ trình duyệt mở để cùng soi (không đóng, không retry). Tự đóng cửa sổ profile khi soi xong --
+    // listener 'close' trả slot + chạy profile kế trong queue như bình thường.
+    if (!succeeded && TRACE.enabled() && runningContexts[id]) {
+      retryingIds.delete(id);
+      queueLog(`[TRACE] "${name}" lỗi -- GIỮ trình duyệt mở để soi. Soi xong thì tự đóng cửa sổ profile đó.`, id, name);
+      break;
+    }
 
     if (runningContexts[id]) {
       await runningContexts[id].context.close().catch(() => {});
@@ -3050,6 +3638,21 @@ app.post('/api/queue/start', async (req, res) => {
       (queue.scriptTimeoutMs ? `, script timeout ${queue.scriptTimeoutMs}ms` : '')
   );
   { const { proxies, warnings } = parseProxyPoolText(readProxyPoolText()); if (proxies.length) queueLog(`Danh sách proxy: ${proxies.length} proxy (${proxies.map((p) => p.label).join(', ')}) -- mỗi profile được gán tạm 1 proxy trong danh sách, bỏ qua proxy riêng của profile` + (warnings.length ? ` | ${warnings.join(' ')}` : '')); }
+
+  // Kiểm tra dòng Excel TRƯỚC khi mở profile: script đọc username ở cột D (main.js: row.D, thiếu là dừng) mà profile không có dòng
+  // Excel khớp / cột D trống -> bỏ qua NGAY, không mở trình duyệt, không xoay IP (trước đây: mở + xoay IP mất ~20s, đổi luôn IP của
+  // profile khác dùng chung proxy, rồi mới báo "Thiếu username X").
+  if (queue.script && /\brow\.D\b/.test(queue.script)) {
+    queue.pending = queue.pending.filter((id) => {
+      let row = null; try { row = inputsById[id] ? JSON.parse(inputsById[id]) : null; } catch (_) { row = null; }
+      if (row && String(row.D || '').trim()) return true;
+      const name = nameById.get(id) || id;
+      queueLog(`Bỏ qua "${name}": ${row ? 'cột D (username X) trống' : 'không có dòng Excel khớp tên profile'} -- không mở, không xoay IP. Thêm dòng vào Excel rồi Import lại.`, id, name);
+      setQueueResult(id, name, 'failed');
+      return false;
+    });
+    if (queue.pending.length === 0) { queue.running = false; queueLog('Không còn profile nào đủ dữ liệu Excel để chạy.'); }
+  }
 
   fillQueue(queueGeneration); // don't await -- launches happen in the background, poll GET /api/queue for progress
   res.json({ success: true });

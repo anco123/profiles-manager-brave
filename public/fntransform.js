@@ -66,7 +66,7 @@
   }
   const isStr = (a) => /^(['"`]).*\1$/s.test(a || '');
   const PAGE_RE = /^(page|tab\w*|newPage|popup\w*|p|pg|page\d+)$/;
-  const ACT = './xlv1_actions', HELP = './helpers', HUM = './xlv1_humanInput';
+  const ACT = 'common/xlv1_actions', HELP = 'common/helpers', HUM = 'common/xlv1_humanInput';
 
   // 1 lời gọi `await <chuỗi>` -> { text thay thế (không gồm await), req } hoặc null nếu không cần đổi
   function rewrite(recv, name, args) {
@@ -152,7 +152,7 @@
     for (const [mod, names] of Object.entries(req || {})) {
       const miss = names.filter((n) => !new RegExp(`\\b${n}\\b[^\\n]*require\\(['"]${mod.replace(/[./]/g, '\\$&')}['"]\\)|\\b(const|let|var|function)\\s+[^\\n]*\\b${n}\\b`).test(src) && !new RegExp(`\\{[^}]*\\b${n}\\b[^}]*\\}\\s*=\\s*require\\(`).test(src));
       if (!miss.length) continue;
-      const fresh = mod === ACT && !/require\(['"]\.\/xlv1_actions['"]\)/.test(src); // lần đầu dùng xlv1_actions -> kèm useLog(log) để hàm ghi log ra màn hình Run
+      const fresh = mod === ACT && !/require\(['"]common\/xlv1_actions['"]\)/.test(src); // lần đầu dùng xlv1_actions -> kèm useLog(log) để hàm ghi log ra màn hình Run
       if (fresh && !miss.includes('useLog')) miss.unshift('useLog');
       lines.push(`const { ${miss.join(', ')} } = require('${mod}');`);
       if (fresh) lines.push('useLog(log);');

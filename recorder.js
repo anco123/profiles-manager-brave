@@ -83,7 +83,7 @@ const ACTIONS = { click: 'Click', type: 'Gõ', hover: 'Hover', wait: 'Wait hiệ
 const LOOP_ACTIONS = { caseShow: 'Khi hiện → ghi khối', caseHide: 'Khi KHÔNG hiện → ghi khối', caseText: 'Khi chữ là… → ghi khối', click: 'If có → Click', type: 'If có → Gõ', hover: 'If có → Hover', loopBreak: 'If có → Break (thoát While)', loopFail: 'If có → Báo lỗi', skip: 'Bỏ qua' };
 // Nhãn hành động cho bước nằm trong Nhánh -- mỗi bước là 1 nhánh của waitAny: cái này hiện trước thì làm gì
 const BRANCH_ACTIONS = { click: 'Hiện trước → Click', type: 'Hiện trước → Gõ', hover: 'Hiện trước → Hover', wait: 'Hiện trước → Chỉ chờ', loopFail: 'Hiện trước → Báo lỗi', skip: 'Bỏ qua' };
-const HEADER = "const { useLog, isShown, waitEl, waitGone, waitAny, scrollEl, hoverEl, clickEl, typeEl, getText, pause, whileHandle, clickNewTab, closeOtherTabs, dblClickEl, rightClickEl, checkEl, whileGuard } = require('./xlv1_actions');\nuseLog(log);\n\n";
+const HEADER = "const { useLog, isShown, waitEl, waitGone, waitAny, scrollEl, hoverEl, clickEl, typeEl, getText, pause, whileHandle, clickNewTab, closeOtherTabs, dblClickEl, rightClickEl, checkEl, whileGuard } = require('common/xlv1_actions');\nuseLog(log);\n\n";
 
 // Selector dựa vào CHỮ hiện ra (tên nút, aria-label, placeholder...) -- mỗi profile 1 locale nên chữ có thể khác nhau giữa các profile
 const isLangCode = (code) => /getByRole\([^)]*name:|getByText\(|getByPlaceholder\(|getByLabel\(|getByTitle\(|getByAltText\(|\[(aria-label|placeholder|title|alt)=|@(aria-label|placeholder|title|alt)=|normalize-space\(\)=|contains\(\.,/.test(code || '');
@@ -145,7 +145,7 @@ function reqOf(steps) {
   for (const s of steps) for (const [m, names] of Object.entries((s.action === 'fn' && CAT[s.fn] && CAT[s.fn].req) || {})) r[m] = [...new Set([...(r[m] || []), ...names])];
   return r;
 }
-const reqLines = (req) => Object.entries(req).filter(([m]) => m !== './xlv1_actions').map(([m, n]) => `const { ${n.join(', ')} } = require('${m}');\n`).join('');
+const reqLines = (req) => Object.entries(req).filter(([m]) => m !== 'common/xlv1_actions').map(([m, n]) => `const { ${n.join(', ')} } = require('${m}');\n`).join('');
 
 const missOf = (s) => (s.miss == null || s.miss === '' ? 20 : Math.max(0, +s.miss || 0)); // While: số vòng LIỀN không khớp trường hợp nào thì coi là màn hình lạ (0 = tắt)
 // P: biến của tab mà bước này chạy trên đó -- 'page' (tab đầu), hoặc tabX nếu bước được ghi ở tab mới do 1 bước clickTab mở (xem bodyOf)
@@ -391,7 +391,7 @@ const blockName = (h) => (h.action === 'loop' ? `While ${h.id}` : h.action === '
 const ACT_FNS = HEADER.match(/\{ ([^}]+) \}/)[1].split(', ').filter((f) => f !== 'useLog');
 function clipText(body, req) {
   const used = ACT_FNS.filter((f) => new RegExp(`\\b${f}\\(`).test(body)), need = [];
-  if (used.length) need.push(`const { useLog, ${used.join(', ')} } = require('./xlv1_actions'); useLog(log);`);
+  if (used.length) need.push(`const { useLog, ${used.join(', ')} } = require('common/xlv1_actions'); useLog(log);`);
   need.push(...reqLines(req).split('\n').filter(Boolean));
   if (/readGoogleSheetCell\(/.test(body) && !req['./readGoogleSheetCell']) need.push("const { readGoogleSheetCell } = require('./readGoogleSheetCell');");
   if (/\brow\.[A-Z_]|readGoogleSheetCell\(row\b/.test(body)) need.push('const row = input ? JSON.parse(input) : {};');
@@ -573,7 +573,7 @@ async function countLocs(page, codes) {
 async function perform(r, page, s) {
   const loc = locOf(page, withP(selOf(s), 'page', s.frame));
   if (!loc) return;
-  const { clickEl, hoverEl, typeEl, scrollEl, dblClickEl, rightClickEl, checkEl } = require('./scripts/xlv1_actions');
+  const { clickEl, hoverEl, typeEl, scrollEl, dblClickEl, rightClickEl, checkEl } = require('./scripts/common/xlv1_actions');
   r.recording = false;
   try {
     let ok = true;

@@ -4,16 +4,18 @@
  * Đổi IP của 1 proxy XOAY (rotating) bằng cách tự nhận diện proxy hiện
  * tại của PROFILE ĐANG CHẠY (qua `proxyInfo` -- server.js tra từ
  * profiles.json và truyền vào script, xem runScriptOnProfile trong
- * server.js), rồi MỞ THẬT link reset tương ứng bằng 1 tab trình duyệt
- * mới (context.newPage()) -- KHÔNG gọi bằng request https trần.
+ * server.js), rồi GỌI link reset tương ứng THẲNG từ máy (Node fetch,
+ * mạng nhà -- KHÔNG qua proxy), rồi tải thử 1 trang QUA proxy (tab của
+ * profile) để chắc IP mới dùng được.
  *
- * VÌ SAO PHẢI QUA BROWSER THẬT (không dùng https trần như bản đầu):
- * trang reset của nhà cung cấp proxy hoàn toàn có thể có chặn
- * bot/JS-challenge, y hệt lý do x.com từng trả sai kết quả cho request
- * "trần" ở xlv1_getXStatus.js (xem lịch sử sửa file đó) -- ở đây làm
- * NGƯỢC LẠI: nghi ngờ chiều ngược nên chuyển từ https trần SANG browser
- * thật cho chắc. Tab MỞ RIÊNG (không phải page chính) để không làm
- * gián đoạn page chính đang ở đâu đó khác (X, mail.tm...).
+ * VÌ SAO KHÔNG MỞ LINK RESET BẰNG TAB CỦA PROFILE NỮA:
+ * mọi tab của profile đi qua proxy. Lúc cần reset nhất là lúc IP sau
+ * proxy đã chết -> tab không ra được mạng (ERR_TUNNEL_CONNECTION_FAILED,
+ * mọi trang chứ không riêng link reset) -> không bao giờ gọi được link
+ * reset -> IP không đổi -> lặp mãi "mở link reset thất bại". Đã thử thật:
+ * gọi thẳng thì v98proxy trả {"result":"success"} và proxy sống lại.
+ * (Bản trước chuyển sang browser vì sợ trang reset chặn bot -- thử thì
+ * trang trả JSON thô, không chặn.)
  *
  * KHÔNG đụng gì tới config proxy trong Playwright (host:port:username:
  * password của profile giữ NGUYÊN) -- chỉ IP THẬT đứng sau đúng config
@@ -68,32 +70,21 @@ function getProxyResetUrl(proxyServer, proxyUsername, proxyPassword) {
 // KHÔNG quyết định gì dựa vào đó -- việc IP mới đã dùng được hay chưa
 // giờ xác nhận hoàn toàn bằng bước checkNetworkOnce() (tải thử 1 trang)
 // ở dưới, đúng như yêu cầu.
-async function openResetLink(context, resetUrl, proxyServer, log) {
-  const resetTab = await context.newPage();
+// Gọi link reset THẲNG từ máy (Node fetch, mạng nhà) -- KHÔNG qua tab của profile. Tab của profile bắt buộc đi qua proxy, mà lúc cần
+// reset nhất chính là lúc IP sau proxy đã chết (ERR_TUNNEL_CONNECTION_FAILED) -> gọi qua proxy thì không bao giờ tới được trang reset,
+// changeProxy lặp mãi. Trang reset của v98proxy trả JSON thô, không chặn bot, nên không cần trình duyệt.
+// `context` giữ trong tham số cho khỏi đổi chỗ gọi, không dùng tới.
+async function openResetLink(context, resetUrl, proxyServer, log, timeoutMs = 20000) {
   try {
-    // bringToFront() -- ép tab này hiện ra TRƯỚC MẶT thay vì chạy nền,
-    // để bạn tận mắt thấy nó thật sự mở URL này (mặc định Chromium
-    // không tự chuyển focus sang tab mới tạo qua CDP).
-    await resetTab.bringToFront();
-    const response = await resetTab.goto(resetUrl, { timeout: 20000, waitUntil: 'load' });
-    if (log) {
-      const statusCode = response ? response.status() : null;
-      let bodyText = '';
-      try {
-        bodyText = response ? await response.text() : '';
-      } catch (_) {
-        // body không đọc được -- không sao, chỉ là log tham khảo
-      }
-      log(`[changeProxy] "${proxyServer}" -- mở link reset xong (HTTP ${statusCode})${bodyText ? `: ${bodyText.slice(0, 200)}` : ''}`);
-    }
-    // Đợi thêm 1 chút trước khi đóng, để tab kịp hiện ra cho mắt thường
-    // thấy thay vì mở-đóng nhanh tới mức như chưa từng xảy ra.
-    await resetTab.waitForTimeout(1500);
+    const response = await fetch(resetUrl, { signal: AbortSignal.timeout(timeoutMs), headers: { 'user-agent': 'Mozilla/5.0' } });
+    let bodyText = '';
+    try { bodyText = (await response.text()).replace(/\s+/g, ' ').trim(); } catch (_) {} // body không đọc được -- chỉ là log tham khảo
+    if (log) log(`[changeProxy] "${proxyServer}" -- gọi link reset (thẳng, không qua proxy) xong (HTTP ${response.status})${bodyText ? `: ${bodyText.slice(0, 200)}` : ''}`);
+    if (!response.ok) throw new Error(`trang reset trả HTTP ${response.status}`);
   } catch (err) {
-    if (log) log(`[changeProxy] "${proxyServer}" -- mở link reset thất bại: ${err.message}`);
+    const reason = err.name === 'TimeoutError' ? `quá ${timeoutMs}ms không phản hồi` : (err.cause && err.cause.message) || err.message;
+    if (log) log(`[changeProxy] "${proxyServer}" -- gọi link reset thất bại: ${reason}`);
     throw err;
-  } finally {
-    await resetTab.close().catch(() => {});
   }
 }
 

@@ -235,15 +235,15 @@
         </label>
         <label class="field">
           <span>Max profiles per proxy <em>optional &mdash; giới hạn số profile chạy CÙNG LÚC dùng chung 1 proxy, để trống = không giới hạn</em></span>
-          <input type="number" id="runMaxPerProxy" min="1" placeholder="no limit" />
+          <input type="number" id="runMaxPerProxy" value="1" min="1" placeholder="no limit" />
         </label>
         <label class="field">
           <span>Retry on failure <em>relaunches the same profile fresh and tries again</em></span>
           <input type="number" id="runRetryCount" value="0" min="0" />
         </label>
         <label class="field">
-          <span>Script timeout (seconds) <em>optional &mdash; a script stuck longer than this counts as a failed attempt and force-closes the profile, instead of holding its window/slot open forever. Để trống = không giới hạn</em></span>
-          <input type="number" id="runScriptTimeout" min="1" placeholder="no timeout" />
+          <span>Script timeout (seconds) <em>optional &mdash; a script stuck longer than this counts as a failed attempt and force-closes the profile, instead of holding its window/slot open forever. Bắt đầu tính SAU khi xoay IP xong (thời gian chờ xoay không bị trừ). Để trống = không giới hạn. Các ô số tự nhớ giá trị lần trước</em></span>
+          <input type="number" id="runScriptTimeout" value="480" min="1" placeholder="no timeout" />
         </label>
         <label class="field">
           <span>Input data <em>optional &mdash; one line per selected profile, matching the order numbered on the right, or auto-filled from "Import from Excel" in the left sidebar</em></span>

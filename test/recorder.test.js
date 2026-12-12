@@ -4,13 +4,14 @@
  * clickVisibly) -- không dùng page.click.
  * Chạy: node test/recorder.test.js   (PW_CHROMIUM=đường/dẫn/chrome để đổi trình duyệt; mặc định /opt/pw-browsers/chromium nếu có)
  */
+require('../scriptsPath'); // require('common/...') trong scripts/ cần dòng này khi chạy ngoài server
 const http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert');
 const { chromium } = require('playwright');
 process.env.PM_NO_CLIPBOARD = '1'; // test không ghi đè clipboard của máy
 process.env.PM_REC_OPEN_SHADOW = '1'; // giao diện recorder dùng shadow DOM mở để locator thấy nút (chạy trong thế giới cách ly nên không vá attachShadow được)
 const rec = require('../recorder');
-const A = require('../scripts/xlv1_actions');
-const helpers = require('../scripts/helpers');
+const A = require('../scripts/common/xlv1_actions');
+const helpers = require('../scripts/common/helpers');
 
 const SCRIPTS = path.join(__dirname, '..', 'scripts'), ID = 'test-rec', AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
 let mode = 'normal', page = null, done = 0;
@@ -105,7 +106,7 @@ async function testGuardUnit() { // whileGuard: vòng khớp trường hợp th�
     const ex1 = await until(() => rec.recorderExports(ID, 0)[0], 5000, 'xuất lần 1');
     assert.ok(ex1.body.includes(`whileGuard(page, { name: 'While ${loopId}', miss: 20 })`) && ex1.body.includes(`while (await w${loopId}.next()) {`) && ex1.body.includes(`await w${loopId}.idle(500);`), ex1.body);
     assert.ok(!ex1.replaces.length && !/Bản cập nhật/.test(ex1.body));
-    assert.ok(ex1.clip.startsWith('// Cần có ở đầu file') && /\/\/ const \{ useLog, [^}]*whileGuard[^}]*\} = require\('\.\/xlv1_actions'\); useLog\(log\);/.test(ex1.clip) && ex1.clip.endsWith(ex1.body), 'clipboard: chú thích require + code:\n' + ex1.clip.slice(0, 300));
+    assert.ok(ex1.clip.startsWith('// Cần có ở đầu file') && /\/\/ const \{ useLog, [^}]*whileGuard[^}]*\} = require\('common\/xlv1_actions'\); useLog\(log\);/.test(ex1.clip) && ex1.clip.endsWith(ex1.body), 'clipboard: chú thích require + code:\n' + ex1.clip.slice(0, 300));
     new AsyncFunction('page', 'log', rec.recorderHeader + ex1.body); // cú pháp hợp lệ
     assert.ok(!st().segOpen && !st().recording, 'xuất xong: đoạn đã đóng');
 

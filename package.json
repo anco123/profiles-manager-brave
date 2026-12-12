@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "check-chrome": "node update-chrome-portable.js",
+    "actions": "node tools/action-library/build.js",
     "test:recorder": "node test/recorder.test.js && node test/recorder.blocks.test.js && node test/recorder.nested.test.js && node test/recorder.security.test.js"
   },
   "license": "MIT",
@@ -14,5 +15,10 @@
     "express": "^4.19.2",
     "googleapis": "^183.0.0",
     "playwright": "^1.47.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "eslint": "^9.39.1",
+    "globals": "^16.5.0"
   }
 }

@@ -52,6 +52,142 @@ const STANDARD_SCREEN_RESOLUTIONS = [
   { width: 3840, height: 2160, platforms: ['win32', 'linux', 'darwin'] },
 ];
 
+// ===================================================================
+// MÔ HÌNH MÀN HÌNH (display) -- chọn 1 lần lúc tạo fingerprint, lưu trong fp.display, Launch dùng y nguyên.
+// Trước đây DPR chọn độc lập, màn hình chọn SAU theo viewport gõ tay (chỉ cần to hơn viewport) và lấy độ phân giải VẬT LÝ làm luôn kích thước
+// CSS -> ra những tổ hợp không tồn tại (VD 3440x1440 CSS @ DPR 2 = màn 6880x2880), cửa sổ cao hơn màn hình, không chừa taskbar.
+// Giờ đi đúng thứ tự như 1 máy thật:
+//   loại máy (PC / laptop, theo GPU mà trang web THẤY) -> màn vật lý (tỉ lệ theo thống kê thực tế) -> mức Scale Windows hợp với màn đó (DPR)
+//   -> kích thước CSS = vật lý / DPR -> taskbar -> vùng còn lại (avail) -> cửa sổ trình duyệt (kích thước + vị trí) nằm GỌN trong avail.
+// Giới hạn cứng: kích thước CSS KHÔNG vượt màn hình THẬT của máy chạy (mặc định 1920x1080, đổi bằng .env FP_MAX_SCREEN=2560x1440). Đã đo
+// 06/12/2026 trên Brave thật: khai màn to hơn màn thật thì Windows co cửa sổ thật lại -> outerWidth/outerHeight NHỎ HƠN innerWidth/innerHeight
+// (VD inner 2544x1301 nhưng outer 1940x1100) -- lộ ngay. Tổ hợp nào không vừa thì bị loại trước khi chọn, không co kéo cho vừa.
+// ===================================================================
+
+// Khung cửa sổ Brave do Playwright mở (Windows): outer = inner + 16 (viền trái/phải) x + 134 (thanh tab + thanh địa chỉ + viền). Đo 06/12/2026
+// trên Brave 1.102 (cả DPR 1 lẫn 1.25 đều đúng 16 / 134). Là khung THẬT của máy chạy, không phụ thuộc fingerprint.
+const WINDOW_FRAME = { w: 16, h: 134 };
+
+function maxHostScreen() {
+  const m = /^(\d{3,5})\s*[x×]\s*(\d{3,5})$/i.exec(String(process.env.FP_MAX_SCREEN || '').trim());
+  return m ? { width: +m[1], height: +m[2] } : { width: 1920, height: 1080 };
+}
+
+// Màn hình VẬT LÝ hay gặp + mức Scale Windows người dùng thật để (DPR). Trọng số theo Steam Hardware Survey / StatCounter 2024-2025: PC đa số
+// 1920x1080 @100%, 2560x1440 tăng dần; laptop 1920x1080 đa số để 125% (Windows tự đề xuất) -- vì vậy 1536x864 là kích thước CSS phổ biến
+// thứ 2 trên StatCounter; laptop rẻ / đời cũ 1366x768 @100%. Màn 4K hầu như không ai để 100% (chữ quá nhỏ) nên không có DPR 1.
+const DISPLAY_CATALOG = {
+  desktop: [
+    { w: 1920, h: 1080, weight: 55, dpr: [[1, 93], [1.25, 7]] },
+    { w: 2560, h: 1440, weight: 18, dpr: [[1, 80], [1.25, 12], [1.5, 8]], hi: true },
+    { w: 1366, h: 768, weight: 5, dpr: [[1, 100]], lo: true },
+    { w: 1600, h: 900, weight: 5, dpr: [[1, 100]], lo: true },
+    { w: 1440, h: 900, weight: 3, dpr: [[1, 100]], lo: true },
+    { w: 1680, h: 1050, weight: 3, dpr: [[1, 100]], lo: true },
+    { w: 1920, h: 1200, weight: 3, dpr: [[1, 90], [1.25, 10]] },
+    { w: 3840, h: 2160, weight: 5, dpr: [[1.5, 50], [2, 35], [1.25, 15]], hi: true },
+    { w: 2560, h: 1080, weight: 2, dpr: [[1, 100]], hi: true },
+    { w: 3440, h: 1440, weight: 2, dpr: [[1, 100]], hi: true },
+  ],
+  laptop: [
+    { w: 1920, h: 1080, weight: 52, dpr: [[1.25, 50], [1, 28], [1.5, 22]] },
+    { w: 1366, h: 768, weight: 16, dpr: [[1, 100]], lo: true },
+    { w: 1920, h: 1200, weight: 10, dpr: [[1.25, 45], [1.5, 40], [1, 15]] },
+    { w: 1600, h: 900, weight: 4, dpr: [[1, 100]], lo: true },
+    { w: 2560, h: 1600, weight: 6, dpr: [[2, 55], [1.5, 45]], hi: true },
+    { w: 2880, h: 1800, weight: 4, dpr: [[2, 75], [1.5, 25]], hi: true },
+    { w: 2560, h: 1440, weight: 4, dpr: [[1.5, 60], [1.25, 40]], hi: true },
+  ],
+  // Mac: màn Retina tích hợp (DPR 2, kích thước CSS = "looks like") hoặc màn rời
+  mac: [
+    { w: 2560, h: 1664, weight: 22, dpr: [[2, 100]] }, // MacBook Air 13" M2/M3 -> 1280x832... phổ biến nhất khi để mặc định
+    { w: 2880, h: 1864, weight: 14, dpr: [[2, 100]] }, // MacBook Air 15" -> 1440x932
+    { w: 3024, h: 1964, weight: 16, dpr: [[2, 100]] }, // MacBook Pro 14" -> 1512x982
+    { w: 3456, h: 2234, weight: 8, dpr: [[2, 100]] }, // MacBook Pro 16" -> 1728x1117
+    { w: 2560, h: 1600, weight: 14, dpr: [[2, 100]] }, // MacBook Air/Pro 13" đời trước -> 1280x800
+    { w: 1920, h: 1080, weight: 14, dpr: [[1, 100]] }, // màn rời 1080p
+    { w: 2560, h: 1440, weight: 12, dpr: [[1, 100]] }, // màn rời 1440p
+  ],
+};
+
+// Taskbar / thanh hệ thống: số px CSS bị trừ khỏi chiều cao (screen.availHeight). Windows 11 = 48, Windows 10 = 40 (thanh ở đáy -- kiểu mặc
+// định, ~95% người dùng); 1 số ít để tự ẩn = 0. Mac: thanh menu 25 + Dock (đa số để hiện ~70) . Linux GNOME: thanh trên 32.
+const TASKBAR_OPTIONS = {
+  win32: [[48, 55], [40, 42], [0, 3]],
+  darwin: [[95, 70], [25, 30]],
+  linux: [[32, 60], [27, 20], [0, 20]],
+};
+
+// Loại máy theo GPU mà trang web THẤY: GPU laptop (MX..., ghi "laptop") -> laptop; GPU tích hợp -> đa số laptop (70%) / còn lại PC văn phòng;
+// GPU rời bản desktop -> PC. Mac -> 'mac'.
+function deviceClassFor(gpu, hostPlatform, rand) {
+  if (hostPlatform === 'darwin') return 'mac';
+  const label = String(gpu && gpu.label || '');
+  if (/laptop|\bMX\d{3}\b/i.test(label) || /Laptop GPU/i.test(String(gpu && gpu.webglRenderer || ''))) return 'laptop';
+  const g = parseGpu(gpu && gpu.webglRenderer, label);
+  if (g.integrated) return rand() < 0.7 ? 'laptop' : 'desktop';
+  return 'desktop';
+}
+
+// Tạo bộ màn hình hoàn chỉnh. Trả về:
+//   { device, physWidth, physHeight, dpr, width, height, taskbar, availWidth, availHeight, windowMode, winX, winY, viewportWidth, viewportHeight }
+// width/height/avail*/winX/winY/viewport* đều là px CSS (đúng đơn vị JS trong trang thấy).
+function buildDisplay(rand, gpu, hostPlatform, maxScreen) {
+  const platform = hostPlatform || os.platform();
+  const cap = maxScreen || maxHostScreen();
+  const device = deviceClassFor(gpu, platform, rand);
+  const tier = gpu ? parseGpu(gpu.webglRenderer, gpu.label).tier : 2;
+  // GPU mạnh hay đi với màn to (1440p / 4K / ultrawide), GPU yếu / đời cũ hay đi với màn nhỏ -- chỉnh trọng số theo tầm GPU
+  const tierBoost = (m) => (m.hi ? (tier >= 3 ? 2 : tier <= 1 ? 0.3 : 1) : m.lo ? (tier <= 1 ? 2.5 : tier >= 3 ? 0.4 : 1) : 1);
+
+  // Mỗi cặp (màn vật lý, DPR) là 1 lựa chọn; bỏ cặp nào kích thước CSS vượt màn thật (xem đầu phần này)
+  const combos = [];
+  for (const m of DISPLAY_CATALOG[device] || DISPLAY_CATALOG.desktop) {
+    for (const [dpr, w] of m.dpr) {
+      const width = Math.round(m.w / dpr), height = Math.round(m.h / dpr);
+      if (width > cap.width || height > cap.height) continue;
+      combos.push({ m, dpr, width, height, weight: m.weight * tierBoost(m) * w });
+    }
+  }
+  const pick = combos.length ? pickWeighted(rand, combos) : { m: { w: cap.width, h: cap.height }, dpr: 1, width: cap.width, height: cap.height };
+
+  const taskbar = pickWeighted(rand, (TASKBAR_OPTIONS[platform] || TASKBAR_OPTIONS.win32).map(([value, weight]) => ({ value, weight }))).value;
+  const availWidth = pick.width, availHeight = pick.height - taskbar;
+
+  // Cửa sổ: đa số kéo gần kín vùng làm việc (60%), còn lại để cửa sổ vừa vừa. Luôn nằm GỌN trong avail (x + outer <= avail) -> không bao giờ
+  // tràn khỏi màn hình như trước. Kích thước lẻ tuỳ ý (người thật kéo chuột), không làm tròn.
+  const F = WINDOW_FRAME;
+  let outerW, outerH, windowMode;
+  if (rand() < 0.6) {
+    windowMode = 'fill';
+    outerW = availWidth - pickWeighted(rand, [{ value: 0, weight: 45 }, { value: 8, weight: 15 }, { value: 16, weight: 15 }, { value: 32, weight: 15 }, { value: 60, weight: 10 }]).value;
+    outerH = availHeight - pickWeighted(rand, [{ value: 0, weight: 50 }, { value: 10, weight: 20 }, { value: 24, weight: 20 }, { value: 48, weight: 10 }]).value;
+  } else {
+    windowMode = 'windowed';
+    outerW = Math.round(availWidth * (0.72 + rand() * 0.2));
+    outerH = Math.round(availHeight * (0.8 + rand() * 0.17));
+  }
+  // Viewport tối thiểu vẫn dùng được (web X/Telegram không vỡ giao diện): 960 x 480
+  outerW = Math.min(availWidth, Math.max(outerW, Math.min(availWidth, 960 + F.w)));
+  outerH = Math.min(availHeight, Math.max(outerH, Math.min(availHeight, 480 + F.h)));
+  const winX = Math.floor(rand() * (availWidth - outerW + 1));
+  const winY = Math.floor(rand() * (availHeight - outerH + 1));
+
+  return {
+    device, physWidth: pick.m.w, physHeight: pick.m.h, dpr: pick.dpr,
+    width: pick.width, height: pick.height, taskbar, availWidth, availHeight,
+    windowMode, winX, winY, viewportWidth: outerW - F.w, viewportHeight: outerH - F.h,
+  };
+}
+
+// Kiểm tra 1 display (VD nhập từ JSON) có tự mâu thuẫn không -- dùng khi normalize; sai thì sinh lại thay vì tin
+function validDisplay(d) {
+  const n = (v) => Number.isFinite(+v) && +v >= 0;
+  if (!d || typeof d !== 'object' || !['width', 'height', 'dpr', 'availWidth', 'availHeight', 'winX', 'winY', 'viewportWidth', 'viewportHeight'].every((k) => n(d[k]))) return false;
+  return d.availWidth <= d.width && d.availHeight <= d.height
+    && d.winX + d.viewportWidth + WINDOW_FRAME.w <= d.availWidth && d.winY + d.viewportHeight + WINDOW_FRAME.h <= d.availHeight;
+}
+
 function screenForViewport(viewportWidth, viewportHeight, seed, hostPlatform) {
   const platform = hostPlatform || os.platform();
   const rand = mulberry32(hashStringToInt(String(seed)));
@@ -70,43 +206,6 @@ function screenForViewport(viewportWidth, viewportHeight, seed, hostPlatform) {
     if (r <= 0) return candidates[i];
   }
   return candidates[candidates.length - 1];
-}
-
-function plausibleViewportWidths(hostPlatform) {
-  const platform = hostPlatform || os.platform();
-  const widths = new Set();
-  for (const r of STANDARD_SCREEN_RESOLUTIONS) {
-    if (!r.platforms.includes(platform)) continue;
-    widths.add(r.width);
-    widths.add(r.width / 2); // every width here is even, so this is always a clean integer
-  }
-  return [...widths].sort((a, b) => a - b);
-}
-
-function plausibleViewport(targetWidth, targetHeight, seed, hostPlatform) {
-  const rand = mulberry32(hashStringToInt(String(seed)));
-  const widths = plausibleViewportWidths(hostPlatform);
-
-  const scored = widths.map((w) => ({ w, dist: Math.abs(w - targetWidth) }));
-  scored.sort((a, b) => a.dist - b.dist);
-  const nearest = scored.slice(0, 4); // the 4 closest plausible options
-  const weights = nearest.map((_, i) => nearest.length - i); // closest = heaviest
-  const total = weights.reduce((s, x) => s + x, 0);
-  let r = rand() * total;
-  let chosenWidth = nearest[0].w; // fallback: closest match, not farthest -- only hit on float-rounding edge cases
-  for (let i = 0; i < nearest.length; i++) {
-    r -= weights[i];
-    if (r <= 0) { chosenWidth = nearest[i].w; break; }
-  }
-
-  const platform = hostPlatform || os.platform();
-  const matchingRes = STANDARD_SCREEN_RESOLUTIONS.find((res) => res.width === chosenWidth && res.platforms.includes(platform));
-  const fullHeight = matchingRes ? matchingRes.height : Math.round(chosenWidth * 9 / 16);
-  const CHROME_DEDUCTIONS = [117, 133, 149]; // a few real taskbar + browser-chrome combinations (different zoom/DPI)
-  const deduction = CHROME_DEDUCTIONS[Math.floor(rand() * CHROME_DEDUCTIONS.length)];
-  const chosenHeight = Math.max(480, fullHeight - deduction);
-
-  return { width: chosenWidth, height: chosenHeight };
 }
 
 // -------------------------------------------------------------------
@@ -226,14 +325,6 @@ const GPU_POOL = [
   { hostPlatform: 'linux', label: 'Mesa AMD RX 7600', webglVendor: 'Google Inc. (Mesa)', webglRenderer: 'ANGLE (Mesa, Mesa AMD Radeon RX 7600 (radeonsi, navi33, LLVM 15.0.7, DRM 3.54), OpenGL 4.6)', coreOptions: [8, 12], memoryOptions: [16, 32], weight: 3 },
 ];
 
-// Vài mức deviceScaleFactor THẬT (không phải random liên tục) theo OS
-// -- Windows đa số 100% (1), 1 số laptop 125%/150%; Mac đa số Retina
-// (2), số ít màn ngoài không Retina (1); Linux đa số 100%, số ít HiDPI.
-const DEVICE_SCALE_POOL = {
-  win32: [{ value: 1, weight: 50 }, { value: 1.25, weight: 30 }, { value: 1.5, weight: 15 }, { value: 2, weight: 5 }],
-  darwin: [{ value: 2, weight: 80 }, { value: 1, weight: 20 }],
-  linux: [{ value: 1, weight: 70 }, { value: 1.25, weight: 15 }, { value: 1.5, weight: 10 }, { value: 2, weight: 5 }],
-};
 
 // navigator.platform theo OS -- Chrome trên Apple Silicon vẫn báo
 // 'MacIntel' để tương thích ngược với các trang pattern-match theo đó.
@@ -316,7 +407,30 @@ function pickUniform(rand, arr) {
   return arr[Math.floor(rand() * arr.length)];
 }
 
-function generateFingerprint(seed, hostPlatform) {
+// GPU trong kho CÙNG LOẠI với GPU thật của máy (cùng hãng, mức shader, tích hợp / rời, cùng đời nếu có) -- đúng tiêu chí adaptGpuToHost dùng
+// lúc Launch. Không có cái nào hợp -> trả mảng rỗng (nơi gọi tự quay về cả kho).
+function presetsMatchingRealGpu(hostPlatform, realGpu) {
+  if (!realGpu || !realGpu.renderer) return [];
+  const real = parseGpu(realGpu.renderer);
+  if (!real.vendor || !real.shader) return [];
+  const cands = presetsForHost(hostPlatform).filter((p) => { const g = parseGpu(p.webglRenderer, p.label); return g.vendor === real.vendor && g.shader === real.shader && g.integrated === real.integrated; });
+  const sameTier = cands.filter((p) => gpuTier(p.webglRenderer, real.vendor) === real.tier);
+  return sameTier.length ? sameTier : cands;
+}
+
+// opts.realGpu: GPU thật của máy chạy ({ vendor, renderer }, server dò sẵn) -- có thì chỉ chọn GPU cùng loại với nó. Lý do: trang web luôn thấy
+// được GPU THẬT (tầng WebGL tắt -- mặc định với Brave -- thì thấy nguyên GPU thật; tầng bật thì thông số đo được vẫn là của GPU thật, và WebGPU
+// / Worker lộ hãng + đời). Nên số nhân CPU, RAM và loại máy (PC / laptop -> màn hình) phải hợp với GPU thật, không phải 1 GPU giả khác loại.
+// opts.maxScreen: { width, height } màn thật lớn nhất (mặc định .env FP_MAX_SCREEN hoặc 1920x1080).
+// navigator.deviceMemory KHÔNG phải số GB thật: Chrome / Brave làm tròn XUỐNG luỹ thừa của 2 rồi kẹp trong [0.25, 8] -- máy 16 / 32 GB
+// vẫn chỉ báo 8 (đo 08/12/2026: Brave sạch trên máy này báo 8). fp.deviceMemory giữ số GB của "máy" (hiện ở bảng i), web chỉ thấy số này.
+function webDeviceMemory(gb) {
+  const n = Number(gb);
+  if (!Number.isFinite(n) || n <= 0) return 8;
+  return Math.min(8, Math.max(0.25, Math.pow(2, Math.floor(Math.log2(n)))));
+}
+
+function generateFingerprint(seed, hostPlatform, opts = {}) {
   const seedInt = seed !== undefined
     ? hashStringToInt(String(seed))
     : (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) | 0;
@@ -327,12 +441,14 @@ function generateFingerprint(seed, hostPlatform) {
   // Chọn GPU trước (trọng số) -- rồi CPU/RAM chỉ chọn trong đúng
   // phạm vi coreOptions/memoryOptions mà chính GPU đó cho phép, tránh
   // ghép vô lý kiểu "GPU tich hop doi cu + RAM 32GB".
-  const gpu = pickWeighted(rand, presetsForHost(resolvedHostPlatform));
+  const hostMatched = presetsMatchingRealGpu(resolvedHostPlatform, opts.realGpu);
+  const gpu = pickWeighted(rand, hostMatched.length ? hostMatched : presetsForHost(resolvedHostPlatform));
   const hardwareConcurrency = pickUniform(rand, gpu.coreOptions);
   const deviceMemory = pickUniform(rand, gpu.memoryOptions);
 
-  const scalePool = DEVICE_SCALE_POOL[resolvedHostPlatform] || DEVICE_SCALE_POOL.win32;
-  const deviceScaleFactor = pickWeighted(rand, scalePool).value;
+  // Màn hình + DPR + taskbar + cửa sổ: 1 bộ liền mạch (xem buildDisplay) -- DPR không còn chọn độc lập
+  const display = buildDisplay(rand, gpu, resolvedHostPlatform, opts.maxScreen);
+  const deviceScaleFactor = display.dpr;
 
   const fontPool = FONT_VARIANTS[resolvedHostPlatform] || FONT_VARIANTS.win32;
   const fonts = pickWeighted(rand, fontPool).fonts.slice(); // .slice() -- KHONG chia se mang goc giua nhieu fingerprint
@@ -359,8 +475,10 @@ function generateFingerprint(seed, hostPlatform) {
     canvasNoiseSeed: Math.floor(rand() * 0xffffffff),
     audioNoiseSeed: Math.floor(rand() * 0xffffffff),
     mediaDeviceSeed: Math.floor(rand() * 0xffffffff),
-    screenWidth: null,
-    screenHeight: null,
+    // Kích thước màn hình CSS lấy thẳng từ display (trước đây null -> Launch tự đoán theo viewport, ra tổ hợp vô lý)
+    screenWidth: display.width,
+    screenHeight: display.height,
+    display,
     geolocation: null,
   };
 }
@@ -386,15 +504,32 @@ function normalizeFingerprint(input, seed) {
     }
   }
 
+  // Màn hình: display trong input hợp lệ -> dùng nó (DPR + kích thước màn lấy THEO display, không cho lệch). Input không nói gì về màn hình ->
+  // dùng nguyên bộ display của base (liền mạch). Input cũ chỉ có screenWidth / deviceScaleFactor mà không có display -> giữ đúng số đó,
+  // display = null (Launch đi đường cũ cho profile này).
+  let display = null, deviceScaleFactor, screenWidth, screenHeight;
+  if (validDisplay(input.display)) {
+    display = { ...input.display };
+    deviceScaleFactor = +display.dpr; screenWidth = +display.width; screenHeight = +display.height;
+  } else if (input.deviceScaleFactor == null && input.screenWidth == null && input.screenHeight == null) {
+    display = base.display;
+    deviceScaleFactor = base.deviceScaleFactor; screenWidth = base.screenWidth; screenHeight = base.screenHeight;
+  } else {
+    deviceScaleFactor = num(input.deviceScaleFactor, 1);
+    screenWidth = num(input.screenWidth, null);
+    screenHeight = num(input.screenHeight, null);
+  }
+
   return {
     label: str(input.label, base.label),
     hostPlatform: str(input.hostPlatform, base.hostPlatform),
     platform: str(input.platform, base.platform),
     hardwareConcurrency: num(input.hardwareConcurrency, base.hardwareConcurrency),
     deviceMemory: num(input.deviceMemory, base.deviceMemory),
-    deviceScaleFactor: num(input.deviceScaleFactor, base.deviceScaleFactor),
-    screenWidth: num(input.screenWidth, base.screenWidth),
-    screenHeight: num(input.screenHeight, base.screenHeight),
+    deviceScaleFactor,
+    screenWidth,
+    screenHeight,
+    display,
     webglVendor: str(input.webglVendor, base.webglVendor),
     webglRenderer: str(input.webglRenderer, base.webglRenderer),
     fonts: Array.isArray(input.fonts) && input.fonts.length
@@ -441,7 +576,7 @@ function uaMetadataFor(ua, opts = {}) {
 // kind 'script': đoạn giả lập trong init script; 'launch': tuỳ chọn lúc mở Chrome; 'base': áp cho MỌI profile, kể cả không có / đang OFF fingerprint
 const FP_LAYERS = [
   { key: 'pwflags', kind: 'base', name: 'Cờ khởi động của Playwright (~35 cờ)', desc: 'Playwright tự thêm ~35 cờ Chrome thường không có (--enable-automation, --disable-field-trial-config, --disable-component-update, --force-color-profile, --disable-popup-blocking...). TẮT = mở Chrome gần như Chrome thường (webdriver tự là false) -- thử khi web chặn đăng nhập mà trình duyệt thường vẫn vào được' },
-  { key: 'notif', kind: 'base', name: 'Chặn hỏi thông báo', desc: 'Chrome chặn sẵn "Cho phép thông báo?" (không hiện popup) -> trang thấy Notification.permission = "denied"; TẮT = như Chrome mặc định ("default", có hỏi)' },
+  { key: 'notif', kind: 'base', name: 'Hỏi thông báo kiểu "nhẹ"', desc: 'trang xin quyền thông báo thì KHÔNG hiện popup (chỉ biểu tượng chuông nhỏ trên thanh địa chỉ, như người dùng lờ đi) -> quyền vẫn "default" như Brave mới cài; TẮT = popup "Cho phép thông báo?" hiện như thường' },
   { key: 'stealth', kind: 'base', name: 'Ẩn dấu vết tự động hoá', desc: 'navigator.webdriver = false (áp cho mọi profile, kể cả không có fingerprint)' },
   { key: 'badge', kind: 'base', def: false, name: 'Nhãn tên profile trên trang', desc: 'thẻ <div id="__profile_badge__"> ghi tên profile ở góc trên phải MỌI trang -- web tìm được trong DOM (áp cả khi fingerprint OFF)' },
   { key: 'title', kind: 'base', def: false, name: 'Tên profile ở tiêu đề tab', desc: 'document.title của trang bị thêm "[tên profile] " + thuộc tính lạ trên document (áp cả khi fingerprint OFF)' },
@@ -449,15 +584,23 @@ const FP_LAYERS = [
   { key: 'tostring', kind: 'script', name: 'Che toString', desc: 'các hàm bị sửa vẫn trả "[native code]" khi trang soi Function.toString' },
   { key: 'nav', kind: 'script', name: 'Navigator', desc: 'navigator.platform / hardwareConcurrency (số nhân CPU) / deviceMemory (RAM)' },
   { key: 'canvas', kind: 'script', braveDef: false, name: 'Canvas', desc: 'nhiễu nhẹ ảnh canvas 2D (getImageData / toDataURL / toBlob) -- đổi canvas hash' },
-  { key: 'webgl', kind: 'script', name: 'WebGL', desc: 'GPU vendor / renderer giả (chọn cho hợp GPU thật của máy); nhiễu readPixels chỉ chạy khi tầng Canvas bật' },
+  // webgl braveDef: false -- đã bisect 03/12/2026 trên Brave_P_2: CHỈ bật tầng này là X chặn đăng nhập ngay sau bước username ("We've
+  // temporarily limited your login"); tắt là vào thẳng bước mật khẩu. Tên GPU giả (VD MX450 laptop, không có mã thiết bị "(0x....)" như
+  // Chrome thật) lệch với GPU thật mà Worker / WebGPU (navigator.gpu: vendor + kiến trúc) vẫn báo -> X soi ra. Brave tự làm nhiễu WebGL rồi.
+  { key: 'webgl', kind: 'script', braveDef: false, name: 'WebGL', desc: 'GPU vendor / renderer giả (chọn cho hợp GPU thật của máy); nhiễu readPixels chỉ chạy khi tầng Canvas bật. BẬT lên là X chặn đăng nhập ("temporarily limited your login") -- GPU giả lệch với GPU thật mà Worker / WebGPU báo' },
   { key: 'audio', kind: 'script', braveDef: false, name: 'Audio', desc: 'nhiễu nhẹ AudioBuffer -- đổi audio hash' },
   { key: 'fonts', kind: 'script', braveDef: false, name: 'Font', desc: 'document.fonts giả: chỉ báo có các font trong danh sách của fingerprint' },
   { key: 'uadata', kind: 'script', name: 'User-Agent Client Hints (JS, cũ)', desc: 'không còn dùng: profile có UA riêng thì Chrome tự báo Client Hints khớp UA (header + navigator.userAgentData) theo tầng "User-Agent riêng"' },
-  { key: 'media', kind: 'script', name: 'Thiết bị media', desc: 'mediaDevices.enumerateDevices: mic / loa / camera giả, id cố định theo profile' },
-  { key: 'avail', kind: 'script', name: 'Thanh taskbar', desc: 'screen.availHeight nhỏ hơn screen.height (giống có taskbar)' },
+  // media def: false -- 08/12/2026: máy chạy không có mic / camera; giả danh sách có mic + camera mà web xin dùng thì không mở được (mâu thuẫn).
+  // TẮT = báo đúng thiết bị thật (máy này: chỉ loa -- giống PC bàn không webcam, rất phổ biến). Bật lại ở bảng 🧬 nếu máy có mic / camera thật.
+  { key: 'media', kind: 'script', def: false, name: 'Thiết bị media', desc: 'mediaDevices.enumerateDevices: mic / loa / camera giả, id cố định theo profile -- mặc định TẮT (báo thiết bị thật; giả mà máy không có thì web xin dùng sẽ lỗi)' },
+  // avail braveDef: false -- đo 06/12/2026 trên Brave 1.102 (Shields mặc định): trên trang web Brave TỰ thay screen.width/height bằng độ phân
+  // giải phổ biến nhỏ nhất chứa vừa cửa sổ và luôn để availHeight = height (mọi người dùng Brave thật đều vậy). Trừ thêm taskbar lên số đó
+  // = availHeight < height, thứ không người dùng Brave nào có -> tự lộ. Chrome thường (không farbling) thì vẫn bật như cũ.
+  { key: 'avail', kind: 'script', braveDef: false, name: 'Thanh taskbar', desc: 'screen.availHeight nhỏ hơn screen.height (giống có taskbar)' },
   { key: 'conn', kind: 'script', name: 'Mạng', desc: 'navigator.connection: 4g / wifi / rtt 50 / downlink 10' },
   { key: 'workers', kind: 'script', name: 'Worker', desc: 'áp các tầng trên vào trong Worker / module worker / Service Worker (chèn qua CDP trước code của worker -- CSP của web không chặn)' },
-  { key: 'screen', kind: 'launch', name: 'Kích thước màn hình', desc: 'screen.width / height giả (theo fingerprint hoặc suy từ viewport)' },
+  { key: 'screen', kind: 'launch', name: 'Kích thước màn hình', desc: 'màn hình giả theo bộ màn hình của fingerprint (profile cũ: suy từ viewport). Brave: JS trên trang thấy số Brave tự tính theo cửa sổ, giả lập này vẫn quyết định media query device-width / height' },
   { key: 'dpr', kind: 'launch', name: 'Tỉ lệ điểm ảnh', desc: 'devicePixelRatio (deviceScaleFactor) theo fingerprint' },
   { key: 'geo', kind: 'launch', name: 'Vị trí', desc: 'geolocation theo fingerprint (chỉ khi fingerprint có vị trí)' },
 ];
@@ -489,7 +632,7 @@ function buildFingerprintInitScript(fp, customUserAgent, layers) {
   if (!/^https?:$/.test(location.protocol) && !(location.protocol === 'about:' && /^https?:/.test(self.origin))) return; // iframe about:blank / srcdoc CÙNG origin với trang (web hay tạo để soi: lấy hàm gốc / toString chưa bị vá từ trong iframe) -> phải vá luôn
   const PLATFORM = ${JSON.stringify(fp.platform)};
   const HARDWARE_CONCURRENCY = ${JSON.stringify(fp.hardwareConcurrency)};
-  const DEVICE_MEMORY = ${JSON.stringify(fp.deviceMemory)};
+  const DEVICE_MEMORY = ${JSON.stringify(webDeviceMemory(fp.deviceMemory))}; // web thấy tối đa 8 -- xem webDeviceMemory
   const WEBGL_VENDOR = ${JSON.stringify(fp.webglVendor)};
   const WEBGL_RENDERER = ${JSON.stringify(fp.webglRenderer)};
   const WEBGL_EXTENSIONS = ${JSON.stringify(GENERIC_WEBGL_EXTENSIONS)};
@@ -497,6 +640,8 @@ function buildFingerprintInitScript(fp, customUserAgent, layers) {
   const CANVAS_SEED = ${JSON.stringify(fp.canvasNoiseSeed)};
   const AUDIO_SEED = ${JSON.stringify(fp.audioNoiseSeed)};
   const MEDIA_SEED = ${JSON.stringify(fp.mediaDeviceSeed || 1)};
+  const DISPLAY_TASKBAR = ${JSON.stringify(fp.display ? fp.display.taskbar : null)};
+  const DISPLAY_HEIGHT = ${JSON.stringify(fp.display ? fp.display.height : null)};
   const CUSTOM_UA = ${JSON.stringify(customUserAgent || null)};
   const UA_MAJOR = ${JSON.stringify(uaMajor)};
   const L = ${JSON.stringify(L)}; // tầng đang bật (xem FP_LAYERS)
@@ -624,8 +769,7 @@ function buildFingerprintInitScript(fp, customUserAgent, layers) {
     }, 'toBlob', HTMLCanvasElement.prototype.toBlob);
   } catch (e) {}
   if (L.webgl) try {
-    // Da xac nhan qua bisect: WebGL VO TOI, khong lien quan loi chan
-    // dang nhap -- bat lai binh thuong.
+    // Bisect 03/12/2026 (X login "temporarily limited"): tầng này LÀ thủ phạm -- xem ghi chú ở FP_LAYERS, mặc định tắt khi chạy Brave.
     function patchWebGL(proto) {
       const origGetParameter = proto.getParameter;
       proto.getParameter = markNative(function (param) {
@@ -854,14 +998,16 @@ function buildFingerprintInitScript(fp, customUserAgent, layers) {
 
   if (L.avail) try {
     if (screen.availHeight === screen.height) {
-      let hash = (CANVAS_SEED ^ (screen.width * 2654435761) ^ screen.height) | 0;
-      const rng = mulberry32(hash >>> 0);
-      // Windows taskbar (~40-48px depending on DPI/scaling), macOS menu
-      // bar + dock (~72-96px) -- a few real, discrete values, not a wide
-      // continuous random range (same principle as fingerprint.js's
-      // plausibleViewport() CHROME_DEDUCTIONS).
-      const TASKBAR_DEDUCTIONS = PLATFORM === 'MacIntel' ? [72, 76, 96] : [40, 48, 62];
-      const deduction = TASKBAR_DEDUCTIONS[Math.floor(rng() * TASKBAR_DEDUCTIONS.length)];
+      let deduction;
+      if (DISPLAY_TASKBAR !== null && screen.height === DISPLAY_HEIGHT) {
+        // Có bộ màn hình (fp.display): dùng ĐÚNG taskbar đã chọn lúc tạo -- cửa sổ trình duyệt đã được đặt gọn trong vùng còn lại này
+        deduction = DISPLAY_TASKBAR;
+      } else {
+        // Profile cũ chưa có fp.display: giữ NGUYÊN cách tính cũ (không đổi thông số của profile đang dùng)
+        const rng = mulberry32(((CANVAS_SEED ^ (screen.width * 2654435761) ^ screen.height) | 0) >>> 0);
+        const TASKBAR_DEDUCTIONS = PLATFORM === 'MacIntel' ? [72, 76, 96] : [40, 48, 62];
+        deduction = TASKBAR_DEDUCTIONS[Math.floor(rng() * TASKBAR_DEDUCTIONS.length)];
+      }
       const fakeAvailHeight = Math.max(1, screen.height - deduction);
       Object.defineProperty(Screen.prototype, 'availHeight', { get: markNative(() => fakeAvailHeight, 'get availHeight', origGet(Screen.prototype, 'availHeight')), configurable: true, enumerable: true });
     }
@@ -944,7 +1090,7 @@ if (${!!L.nav}) try {
   const proto = (typeof WorkerNavigator !== 'undefined') ? WorkerNavigator.prototype : Object.getPrototypeOf(navigator);
   Object.defineProperty(proto, 'hardwareConcurrency', { get: markNative(() => ${JSON.stringify(fp.hardwareConcurrency)}, 'get hardwareConcurrency', origGet(proto, 'hardwareConcurrency')), configurable: true, enumerable: true });
   if ('deviceMemory' in proto) {
-    Object.defineProperty(proto, 'deviceMemory', { get: markNative(() => ${JSON.stringify(fp.deviceMemory)}, 'get deviceMemory', origGet(proto, 'deviceMemory')), configurable: true, enumerable: true });
+    Object.defineProperty(proto, 'deviceMemory', { get: markNative(() => ${JSON.stringify(webDeviceMemory(fp.deviceMemory))}, 'get deviceMemory', origGet(proto, 'deviceMemory')), configurable: true, enumerable: true });
   }
   if ('platform' in proto) {
     Object.defineProperty(proto, 'platform', { get: markNative(() => ${JSON.stringify(fp.platform)}, 'get platform', origGet(proto, 'platform')), configurable: true, enumerable: true });
@@ -1099,5 +1245,5 @@ function buildBaseStealthInitScript() {
 }
 
 module.exports = {
-  FP_LAYERS, uaMetadataFor,
-  fpLayersOf, fpLayerDef, fpLayersFor, adaptGpuToHost, parseGpu, buildWorkerPatchSource, generateFingerprint, normalizeFingerprint, buildFingerprintInitScript, buildBaseStealthInitScript, PRESETS, presetsForHost, pickWeighted, extractMajorVersionFromUA, screenForViewport, STANDARD_SCREEN_RESOLUTIONS, plausibleViewport };
+  FP_LAYERS, uaMetadataFor, webDeviceMemory,
+  fpLayersOf, fpLayerDef, fpLayersFor, adaptGpuToHost, parseGpu, buildWorkerPatchSource, generateFingerprint, normalizeFingerprint, buildFingerprintInitScript, buildBaseStealthInitScript, PRESETS, presetsForHost, pickWeighted, extractMajorVersionFromUA, screenForViewport, STANDARD_SCREEN_RESOLUTIONS, buildDisplay, validDisplay, maxHostScreen, WINDOW_FRAME };
