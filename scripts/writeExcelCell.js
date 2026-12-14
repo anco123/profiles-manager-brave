@@ -77,7 +77,9 @@ async function writeExcelCell(excelRowNumber, columnLetter, value) {
 
     // Viết luôn ra .xlsx thật -- VẪN đang trong lúc giữ khoá, nên an toàn với việc ghi đồng thời y hệt bước ghi JSON ở trên.
     // Đúng cột theo chữ cái + giữ tiêu đề gốc (xem writeResultsXlsx).
-    require('common/xlv1_exportSnapshotToExcel').writeResultsXlsx(rows);
+    // Giá trị ĐÃ lưu vào JSON ở trên -- xuất .xlsx lỗi (VD file đang mở trong Excel) chỉ cảnh báo, không báo là ghi ô thất bại.
+    try { require('common/xlv1_exportSnapshotToExcel').writeResultsXlsx(rows); }
+    catch (e) { console.warn(`[writeExcelCell] Đã lưu ô ${columnLetter}${excelRowNumber}, nhưng chưa xuất được excel-results.xlsx (${e.code || e.message}) -- đóng file trong Excel, lần ghi sau sẽ xuất lại.`); }
   } finally {
     fs.unlinkSync(lockFile); // LUÔN mở khoá, kể cả lỗi giữa chừng -- không thì mọi lần ghi SAU đều bị kẹt vĩnh viễn
   }

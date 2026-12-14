@@ -22,9 +22,11 @@ const RUN_LOGIN = true;
 // TẮT (false) = bỏ qua bước này.
 const OPEN_CHECKIP = true;
 
-// BẬT = đăng nhập Telegram Web từ Telegram Portable gắn với profile này (nút ✈ / cột GX Excel), chạy TRƯỚC phần X.
+// BẬT = đăng nhập Telegram Web từ Telegram Portable gắn với profile này (nút ✈ / cột GX Excel), chạy sau khi check trạng thái X, trước khi đăng nhập X.
 // Đặt trong file .env: RUN_TELEGRAM=1 (bật, mặc định khi không ghi) / RUN_TELEGRAM=0 (bỏ qua Telegram).
-const RUN_TELEGRAM = !/^(0|false|no|off)$/i.test(String(process.env.RUN_TELEGRAM || '1').trim());
+// TẠM TẮT từ 14/12/2026 (đang hoàn thiện phần lướt X Home). Bật lại: xoá dòng `= false` và bỏ dấu // ở dòng dưới.
+const RUN_TELEGRAM = false;
+// const RUN_TELEGRAM = !/^(0|false|no|off)$/i.test(String(process.env.RUN_TELEGRAM || '1').trim());
 
 const { getDeviceInfo } = require('common/xlv1_getDeviceInfo');
 const { getXStatus } = require('xlv/xlv1_getXStatus');
@@ -165,8 +167,34 @@ const deviceInfo = await getDeviceInfo(page, log);
 log(`IP: ${deviceInfo.ip}`);
 log(`User-Agent: ${deviceInfo.userAgent}`);
 
+// ---------- Kiểm tra X TRƯỚC Telegram: Telegram lỗi thì cột M vẫn có kết quả. Suspended / Not_Found vẫn đăng nhập Telegram rồi mới dừng ----------
+// Thử getXStatus 1 lần -- nếu lỗi vì chính x.com đang chặn RIÊNG proxy
+// này (không phải proxy chết, xem cờ xBlockedThisProxy/proxyBroken do
+// xlv1_getXStatus.js tự gắn vào lỗi), xoay thêm 1 IP MỚI rồi thử lại
+// ĐÚNG 1 lần nữa -- không lặp vô hạn, vì rất có thể là do cả dải IP
+// của nhà cung cấp proxy này đang bị x.com để ý, không riêng gì 1 IP.
+
+let xStatus;
+try {
+  xStatus = await getXStatus(username, proxyInfo, log);
+} catch (err) {
+  if (err.xBlockedThisProxy || err.proxyBroken) {
+    log('[main] getXStatus lỗi do proxy -- xoay thêm 1 IP mới rồi thử lại đúng 1 lần...');
+    await changeProxy(context, proxyInfo, log, { force: true }); // force: IP này bị x.com chặn -- đánh dấu hỏng, bắt buộc xoay IP khác
+    xStatus = await getXStatus(username, proxyInfo, log); // để lỗi tự văng ra ngoài nếu vẫn fail -- không retry thêm nữa
+  } else {
+    throw err; // lỗi khác (không liên quan proxy) -- không có lý do gì để đổi proxy rồi thử lại
+  }
+}
+
+log(`Kiểm tra X trước tiên -- trạng thái: ${xStatus}`);
+
+// Ghi kết quả check vào cột M NGAY -- không cần đợi đăng nhập. Hồ sơ hiện bình thường = "Done_X".
+await writeStatusColumnM(xStatus);
+if (xStatus === 'Suspended' || xStatus === 'NotFound' || xStatus === 'Unknown') await yellow(xStatus, xStatus); // đánh dấu vàng trên bảng kết quả Queue
+
 // ---------- Telegram Web (đăng nhập từ Telegram Portable) ----------
-// Chạy TRƯỚC phần X. Đăng nhập KHÔNG được (status khác Done_TG, hoặc lỗi) -> báo lỗi và DỪNG profile, không chạy tiếp phần X.
+// Chạy SAU bước kiểm tra trạng thái X, TRƯỚC bước đăng nhập X. Đăng nhập KHÔNG được (status khác Done_TG, hoặc lỗi) -> báo lỗi và DỪNG profile, không chạy tiếp phần X.
 // Chỉ cho đi tiếp khi status đó được cho phép trong .env: TG_ALLOW_FAIL=TG_Code_Timeout,TG_2FA_Failed (liệt kê, cách bằng dấu phẩy)
 // hoặc TG_ALLOW_FAIL=all (mọi lỗi Telegram đều cho đi tiếp). Mặc định trống = lỗi là dừng.
 // Trong lúc chạy tool dùng chuột / phím thật trên cửa sổ Portable -- đừng thao tác máy.
@@ -182,6 +210,8 @@ if (RUN_TELEGRAM) {
     tg = { status: 'TG_Error', step: err.message };
   }
   log('Telegram Web: ' + tg.status);
+  // Brave bị đóng giữa chừng (tắt tay / hết giờ): không biết Telegram ra sao -> KHÔNG ghi "Tele Failed" vào Excel, chỉ báo lỗi rồi dừng
+  if (tg.status !== 'Done_TG' && page.isClosed()) throw new Error('Trình duyệt đã đóng giữa bước Telegram -- dừng, không ghi kết quả Telegram vào Excel.');
   // Excel: cột AW = Tele Done (đăng nhập web xong) / Tele Not (Portable chưa đăng nhập) / Tele Failed (lỗi khác);
   //        cột AX = số điện thoại đọc ở Portable (dạng "+84 912 345 678" như các dòng cũ) -- chỉ ghi khi đọc được số
   const tgCell = tg.status === 'Done_TG' ? 'Tele Done'
@@ -202,36 +232,8 @@ if (RUN_TELEGRAM) {
   }
 }
 
-// Thử getXStatus 1 lần -- nếu lỗi vì chính x.com đang chặn RIÊNG proxy
-// này (không phải proxy chết, xem cờ xBlockedThisProxy/proxyBroken do
-// xlv1_getXStatus.js tự gắn vào lỗi), xoay thêm 1 IP MỚI rồi thử lại
-// ĐÚNG 1 lần nữa -- không lặp vô hạn, vì rất có thể là do cả dải IP
-// của nhà cung cấp proxy này đang bị x.com để ý, không riêng gì 1 IP.
-
-
-
-
-
-let xStatus;
-try {
-  xStatus = await getXStatus(username, proxyInfo, log);
-} catch (err) {
-  if (err.xBlockedThisProxy || err.proxyBroken) {
-    log('[main] getXStatus lỗi do proxy -- xoay thêm 1 IP mới rồi thử lại đúng 1 lần...');
-    await changeProxy(context, proxyInfo, log, { force: true }); // force: IP này bị x.com chặn -- đánh dấu hỏng, bắt buộc xoay IP khác
-    xStatus = await getXStatus(username, proxyInfo, log); // để lỗi tự văng ra ngoài nếu vẫn fail -- không retry thêm nữa
-  } else {
-    throw err; // lỗi khác (không liên quan proxy) -- không có lý do gì để đổi proxy rồi thử lại
-  }
-}
-
-
-log(`Kiểm tra X trước tiên -- trạng thái: ${xStatus}`);
-
-// Ghi kết quả check vào cột M NGAY -- không cần đợi đăng nhập. Hồ sơ hiện bình thường = "Done_X".
-await writeStatusColumnM(xStatus);
-if (xStatus === 'Suspended' || xStatus === 'NotFound' || xStatus === 'Unknown') await yellow(xStatus, xStatus); // đánh dấu vàng trên bảng kết quả Queue
-if (xStatus === 'Suspended' || xStatus === 'NotFound') { log(`Tài khoản ${xStatus} -- dừng.`); return; }
+// Suspended / Not_Found: vẫn làm Telegram ở trên, chỉ bỏ phần đăng nhập + lướt X (14/12/2026)
+if (xStatus === 'Suspended' || xStatus === 'NotFound') { log(`Tài khoản ${xStatus} -- xong Telegram, bỏ qua phần X.`); return; }
 if (!RUN_LOGIN) { log('RUN_LOGIN đang tắt -- chỉ check trạng thái, dừng ở đây.'); return; }
 // Unknown (trang hồ sơ không hiện dấu hiệu chắc chắn: lỗi / bị chặn / bắt đăng nhập) -- RUN_LOGIN bật thì vẫn thử đăng nhập.
 if (xStatus === 'Unknown') log('[cảnh báo] Không xác định được trạng thái X qua cửa sổ ẩn danh -- vẫn thử đăng nhập.');
@@ -281,7 +283,9 @@ await interactX(page, context, log, require, input, soFollower);
 
 
 const { exportSnapshotToExcel } = require('common/xlv1_exportSnapshotToExcel');
-await exportSnapshotToExcel();
+// File đang mở trong Excel thì Windows khoá, không ghi được (EBUSY) -- chỉ cảnh báo, KHÔNG làm hỏng lượt chạy đã xong: kết quả vẫn nằm trong excel-snapshot.json
+try { await exportSnapshotToExcel(); }
+catch (err) { log(`[cảnh báo] Chưa xuất được excel-results.xlsx (${err.code || err.message}) -- file đang mở trong Excel? Kết quả vẫn được giữ, lần ghi sau sẽ xuất lại.`); }
 
 
 

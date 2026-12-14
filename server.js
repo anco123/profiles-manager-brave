@@ -3392,14 +3392,7 @@ async function runQueueScriptThenClose(id, name) {
     const willRetry = !succeeded && attempt < maxAttempts;
     if (!willRetry) retryingIds.delete(id); // lần đóng này là lần CUỐI của chu kỳ (xong / hết lượt) -> listener 'close' trả slot + gọi fillQueue như bình thường
 
-    // TRACE đang bật + lỗi: GIỮ trình duyệt mở để cùng soi (không đóng, không retry). Tự đóng cửa sổ profile khi soi xong --
-    // listener 'close' trả slot + chạy profile kế trong queue như bình thường.
-    if (!succeeded && TRACE.enabled() && runningContexts[id]) {
-      retryingIds.delete(id);
-      queueLog(`[TRACE] "${name}" lỗi -- GIỮ trình duyệt mở để soi. Soi xong thì tự đóng cửa sổ profile đó.`, id, name);
-      break;
-    }
-
+    // TRACE bật hay tắt đều đóng + chạy lại như nhau. Muốn soi lượt lỗi thì mở đường dẫn báo cáo / trace in trong log của lượt đó.
     if (runningContexts[id]) {
       await runningContexts[id].context.close().catch(() => {});
       // .close() fires the 'close' listener registered in launchProfileById.
