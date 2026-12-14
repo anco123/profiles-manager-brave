@@ -23,7 +23,7 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File telv_portable.ps1 -Action phone -Profile 2
 # -----------------------------------------------------------------------------
 param(
-  [Parameter(Mandatory = $true)][ValidateSet('shot', 'phone', 'code', 'dark', 'state')][string]$Action,
+  [Parameter(Mandatory = $true)][ValidateSet('shot', 'phone', 'code', 'dark', 'state', 'close')][string]$Action,
   [Parameter(Mandatory = $true)][string]$Profile,
   [string]$Root = '',             # bo trong -> TG_PORTABLE_ROOT trong file .env cua project (server luon truyen -Root)
   [string]$ShotDir = '',          # co gia tri -> luu anh tung buoc vao day (debug)
@@ -128,6 +128,8 @@ public class TgUi {
     System.Threading.Thread.Sleep(50 + rnd.Next(70));
     Send(new INPUT[] { MouseAbs(x, y, 0x0004u) });           // LEFTUP
   }
+
+  [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h);
 
   // ---- cua so
   public static void ForceForeground(IntPtr h) {
@@ -334,6 +336,20 @@ Write-Host ('[telv] Cua so: ' + ([TgUi]::Rect($script:H_PTR) -join ',') + $(if (
 
 # ---------------------------------------------------------------- 2) action
 switch ($Action) {
+
+  'close' {
+    # Bam dau X o goc tren ben phai, nhu nguoi dung. "Show tray icon" da tat -> Telegram thoat han; con bat -> chi thu xuong khay (closed = false).
+    # Cua so phong to bi day vien ra ngoai man hinh -> tinh goc theo phan nhin thay duoc (giao voi vung lam viec cua man hinh).
+    Add-Type -AssemblyName System.Windows.Forms
+    $r = [TgUi]::Rect($script:H_PTR); $wa = [System.Windows.Forms.Screen]::FromHandle($script:H_PTR).WorkingArea
+    $k = [Math]::Max(1.0, [TgUi]::GetDpiForWindow($script:H_PTR) / 96.0)
+    $cx = [Math]::Min($r[0] + $r[2], $wa.Right) - [int](14 * $k); $cy = [Math]::Max($r[1], $wa.Top) + [int](11 * $k)
+    Write-Host ("    bam dau X tai ({0},{1})" -f $cx, $cy)
+    Safe-Click $cx $cy
+    $closed = $tgProc.WaitForExit(10000)
+    Write-Host $(if ($closed) { '    Telegram da thoat han' } else { '    Telegram CHUA thoat (con Show tray icon?)' })
+    Result @{ ok = $true; closed = $closed }
+  }
 
   'shot' {
     $lines = Read-Screen 'shot'

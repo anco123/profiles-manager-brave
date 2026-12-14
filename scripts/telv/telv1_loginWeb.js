@@ -57,9 +57,9 @@ const WEB_URL = 'https://web.telegram.org/a/';
 
 // ------------------------------------------------------------- Portable (PowerShell)
 // Khoá: mỗi lúc chỉ 1 thao tác trên Portable (chuột / bàn phím của máy chỉ có 1) -- nhiều profile chạy song song thì xếp hàng.
-let portableLock = Promise.resolve();
 function runPortable(action, portableProfile, portableRoot) {
-  const job = portableLock.then(() => new Promise((resolve) => {
+  // Khoá chung cả server: chuột / bàn phím chỉ có 1 -- script đang thao tác thì lệnh đóng Portable khác (server.js: stopTg) phải chờ, và ngược lại
+  const job = (globalThis.__tgScreenLock || Promise.resolve()).then(() => new Promise((resolve) => {
     execFile('powershell.exe',
       ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', PS1, '-Action', action, '-Profile', String(portableProfile), '-Root', portableRoot],
       { windowsHide: true, timeout: 150000, maxBuffer: 4 * 1024 * 1024 },
@@ -72,7 +72,7 @@ function runPortable(action, portableProfile, portableRoot) {
         resolve(out);
       });
   }));
-  portableLock = job.catch(() => {});
+  globalThis.__tgScreenLock = job.catch(() => {});
   return job;
 }
 

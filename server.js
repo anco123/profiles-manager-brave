@@ -622,8 +622,18 @@ setTimeout(() => {
     startTgBridgeFor(p.id, bridgePort, auth).then(() => console.log(`[tg-bridge] ${p.name}: Portable ${path.basename(tg.dir)} -> 127.0.0.1:${bridgePort} -> HTTP ${exp.px.host}:${exp.px.port}`), (e) => console.warn(`[tg-bridge] ${p.name}: không mở được cầu nối -- ${e.message}`));
   }
 }, 0);
-const startTg = (dir) => { // Giống StartTelegram.bat: start /MAX -> cửa sổ phóng to, kích thước ổn định cho tool đọc màn hình
-  const child = spawn('cmd.exe', ['/c', `start "" /MAX "${tgExeFor(dir)}" -workdir "${tgWorkdir(dir)}"`], { detached: true, stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true });
+// Mở bằng ĐÚNG file StartTelegram.bat trong <Portable>\Telegram, như người dùng bấm đúp. File .bat lấy folder đang đứng (%cd%) làm -workdir
+// và gọi exe dùng chung theo đường dẫn tương đối -> BẮT BUỘC chạy với cwd = chính folder đó. Không có file .bat thì mở thẳng exe như trước.
+const startTg = (dir) => { // start /MAX -> cửa sổ phóng to, kích thước ổn định cho tool đọc màn hình
+  // BẮT BUỘC trước mọi lần mở: "Update automatically" + "Show tray icon" phải đang tắt (đọc thẳng file config); đang bật thì tắt trong file rồi mới mở.
+  // Không kiểm tra / không tắt được -> KHÔNG mở (throw, nơi gọi báo lỗi). Tray icon còn bật thì bấm X chỉ thu xuống khay, không thoát.
+  let opt;
+  try { opt = TGP.ensureTgOptionsOff(dir); } catch (e) { throw new Error(`chưa tắt được Show tray icon / Update automatically -- ${e.message}`); }
+  if (opt.fixed.length) console.log(`[tg-open] ${path.basename(dir)}: đang bật ${opt.fixed.join(', ')} -> đã tắt trước khi mở`);
+  else if (!opt.checked) console.warn(`[tg-open] ${path.basename(dir)}: chưa có file config (chưa chạy lần nào) -- lần mở sau mới kiểm tra được`);
+  const cwd = tgWorkdir(dir), bat = fs.existsSync(path.join(cwd, 'StartTelegram.bat'));
+  if (!bat) console.warn(`[tg-open] ${dir}: không có StartTelegram.bat -- mở thẳng Telegram.exe`);
+  const child = spawn('cmd.exe', ['/d', '/c', bat ? '.\\StartTelegram.bat' : `start "" /MAX "${tgExeFor(dir)}" -workdir "${cwd}"`], { cwd, detached: true, stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true });
   child.on('error', () => {}); child.unref();
   guardTg(dir);
 };
@@ -686,7 +696,33 @@ async function closeTgPortableOfProfile(id) {
 async function stopTg(dir) { // đóng ĐÚNG Telegram của folder này (khớp -workdir), chờ tới khi tắt hẳn
   const pid = await findTgPid(dir);
   if (!pid) return false;
-  await new Promise((r) => exec(`powershell -NoProfile -Command "Stop-Process -Id ${pid} -Force"`, { windowsHide: true, timeout: 15000 }, () => r()));
+  const alive = () => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+  const waitExit = async (ms) => { for (const t0 = Date.now(); alive() && Date.now() - t0 < ms;) await new Promise((r) => setTimeout(r, 250)); return !alive(); };
+  // 1. Bấm dấu X ở góc cửa sổ như người dùng. Telegram thoát hẳn vì "Show tray icon" đã được tắt trước khi mở (startTg).
+  // 2. Không bấm được (màn hình khoá, cửa sổ khác che...) / vẫn chưa thoát -> `Telegram.exe -quit`: bảo đúng bản đó tự thoát, vẫn lưu dữ liệu.
+  // 3. Vẫn chưa thoát -> mới tắt ép (lần mở sau có thể báo "not closed properly").
+  const { runPortable } = require('./scripts/telv/telv1_loginWeb');
+  const folder = path.basename(dir), root = path.dirname(dir);
+  let how = 'bấm X';
+  if (alive()) {
+    const c = await runPortable('close', folder, root);
+    if (!c.ok || !c.closed) console.warn(`[tg-close] ${folder}: bấm X chưa thoát -- ${c.ok ? 'Telegram còn chạy (Show tray icon đang bật?)' : c.error}`);
+  }
+  if (!(await waitExit(1000))) {
+    how = 'lệnh -quit';
+    await new Promise((r) => {
+      const q = spawn(tgExeFor(dir), ['-quit', '-workdir', tgWorkdir(dir)], { stdio: 'ignore', windowsHide: true });
+      const t = setTimeout(() => { try { q.kill(); } catch (_) { /* đã thoát */ } r(); }, 5000);
+      const done = () => { clearTimeout(t); r(); };
+      q.on('error', done); q.on('exit', done);
+    });
+    await waitExit(8000);
+  }
+  if (!alive()) console.log(`[tg-close] ${folder}: đã thoát bằng ${how}`);
+  if (alive()) {
+    console.warn(`[tg-close] ${dir}: Telegram không tự thoát -- phải tắt ép`);
+    await new Promise((r) => exec(`powershell -NoProfile -Command "Stop-Process -Id ${pid} -Force"`, { windowsHide: true, timeout: 15000 }, () => r()));
+  }
   for (let i = 0; i < 40 && await findTgPid(dir); i++) await new Promise((r) => setTimeout(r, 250));
   if (await findTgPid(dir)) throw new Error('Không đóng được Telegram Portable để đổi proxy');
   await new Promise((r) => setTimeout(r, 600)); // để Windows nhả file config
@@ -786,7 +822,8 @@ async function ensureTgProxy(p, { reopen = true, start = false } = {}) {
   const tg = tgPortableOf(p);
   if (r.ok && start && tg && !(await findTgPid(tg.dir))) {
     const k = path.resolve(tg.dir).toLowerCase(); tgGuardAlerts.delete(k);
-    startTg(tg.dir); r.started = true; await new Promise((x) => setTimeout(x, 9000));
+    try { startTg(tg.dir); } catch (e) { return { ok: false, error: `Chưa mở Telegram: ${e.message}` }; }
+    r.started = true; await new Promise((x) => setTimeout(x, 9000));
     const alert = tgGuardAlerts.get(k);
     if (alert) return { ok: false, error: `Telegram bị đóng vì có nguy cơ lộ IP thật: ${alert.reason}` };
   }
@@ -809,10 +846,13 @@ function ensureTgProxyOnly(p, { reopen = true } = {}) {
       wasRunning = await stopTg(tg.dir);
       blk = TGP.writeTgProxy(tg.dir, target);
     } catch (e) {
-      if (wasRunning && reopen) startTg(tg.dir); // ghi lỗi -> config cũ được giữ nguyên/khôi phục; mở lại như trước
+      if (wasRunning && reopen) { try { startTg(tg.dir); } catch (e2) { console.warn(`[tg-open] ${e2.message}`); } } // ghi lỗi -> config cũ được giữ nguyên/khôi phục; mở lại như trước
       return { ok: false, error: `Không đổi được proxy: ${e.message}` };
     }
-    if (wasRunning && reopen) { startTg(tg.dir); await new Promise((r) => setTimeout(r, 2500)); }
+    if (wasRunning && reopen) {
+      try { startTg(tg.dir); } catch (e) { return { ok: false, error: `Đã đổi proxy nhưng chưa mở lại Telegram: ${e.message}` }; }
+      await new Promise((r) => setTimeout(r, 2500));
+    }
     console.log(`[tg-proxy] ${p.name}: đã đổi proxy Portable ${tg.dir} -> ${describePx(exp.px, bridgePort)}${wasRunning ? (reopen ? ' (đã đóng rồi mở lại)' : ' (đã đóng)') : ''}`);
     return { ok: true, changed: true, reopened: wasRunning && reopen, source: exp.source, expected: describePx(exp.px, bridgePort), current: TGP.describe(blk) };
   });

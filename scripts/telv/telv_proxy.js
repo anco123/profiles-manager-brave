@@ -14,6 +14,8 @@
  *   readTgProxy(dir)            -> { settings: 0 System | 1 Bật | 2 Tắt, selected: {type,host,port,user,pass}, list: [...] }
  *   writeTgProxy(dir, px|null)  -> px: { type: 'http'|'socks5', host, port, user, pass } = bật đúng proxy này; null = TẮT proxy
  *   matches(blk, px|null)       -> config đang có đã đúng như px chưa (null = phải đang tắt)
+ *   readTgOptions(dir)          -> { autoUpdate: bool, tray: bool }  (Settings > Advanced: Update automatically / Show tray icon)
+ *   ensureTgOptionsOff(dir)     -> { checked, fixed: [...] } : cả 2 phải TẮT, cái nào đang bật thì tắt trong file. Không đọc / ghi được -> throw
  *   describe(blk)               -> chuỗi ngắn để hiện (che user/pass)
  * -----------------------------------------------------------------------
  */
@@ -290,4 +292,44 @@ function writeTgProxy(dir, px) {
   return readTgProxy(dir);
 }
 
-module.exports = { readTgProxy, writeTgProxy, matches, describe, isTgRunning };
+// ---------- Settings > Advanced: "Update automatically" + "Show tray icon" ----------
+// Vị trí (đo ở Telegram Desktop 6.0.2, 12/2026 -- so bản trống với Portable đã tắt 2 mục): đầu body là các cặp [mã][giá trị] int32 theo thứ tự cố
+// định, mã 0x0c = tự cập nhật (0 / 1); chế độ cửa sổ là int32 nằm NGAY TRƯỚC khối proxy: 0 = taskbar + khay, 1 = chỉ khay, 2 = chỉ taskbar (tắt
+// tray icon). Bản Telegram khác xếp khác -> không khớp các mốc này thì báo lỗi, KHÔNG ghi bừa.
+const HEAD_TAGS = [0x06, 0x07, 0x1d, 0x0a, 0x0c];
+const TRAY_OFF = 2;
+function findOptions(body) {
+  HEAD_TAGS.forEach((t, i) => { if (readI32BE(body, i * 8) !== t) throw new Error('file config Telegram xếp khác bản đã biết -- không đọc được mục tự cập nhật'); });
+  const autoAt = (HEAD_TAGS.length - 1) * 8 + 4, trayAt = findProxyBlock(body).start - 4;
+  const auto = readI32BE(body, autoAt), mode = readI32BE(body, trayAt);
+  if (auto < 0 || auto > 1) throw new Error(`giá trị tự cập nhật lạ (${auto})`);
+  if (mode < 0 || mode > 2) throw new Error(`giá trị Show tray icon lạ (${mode})`);
+  return { autoAt, trayAt, autoUpdate: auto === 1, tray: mode !== TRAY_OFF };
+}
+function readTgOptions(dir) {
+  const { autoUpdate, tray } = findOptions(decryptSettings(fs.readFileSync(settingsPath(dir))).body);
+  return { autoUpdate, tray };
+}
+function ensureTgOptionsOff(dir) {
+  const file = settingsPath(dir);
+  if (!fs.existsSync(file)) return { checked: false, fixed: [] };   // Portable chưa chạy lần nào -> chưa có file để chỉnh, lần mở sau mới kiểm tra được
+  const dec = decryptSettings(fs.readFileSync(file)), o = findOptions(dec.body);
+  const fixed = [...(o.autoUpdate ? ['Update automatically'] : []), ...(o.tray ? ['Show tray icon'] : [])];
+  if (!fixed.length) return { checked: true, fixed };
+  if (isTgRunning(dir)) throw new Error('Telegram Portable này đang mở -- phải đóng trước khi chỉnh cài đặt');
+  const body = Buffer.from(dec.body);
+  body.writeInt32BE(0, o.autoAt); body.writeInt32BE(TRAY_OFF, o.trayAt);
+  const bak = file + '.bak-' + new Date().toISOString().replace(/[:.]/g, '-');
+  fs.copyFileSync(file, bak);
+  try {
+    fs.writeFileSync(file, encryptSettings({ version: dec.version, salt: dec.salt, key: dec.key, body }));
+    if (!decryptSettings(fs.readFileSync(file)).body.equals(body)) throw new Error('đọc lại không khớp');
+  } catch (e) {
+    fs.copyFileSync(bak, file);
+    throw new Error('Không tắt được ' + fixed.join(', ') + ' (' + e.message + ') -- đã khôi phục bản sao lưu');
+  }
+  try { pruneBackups(file); } catch (_) { /* dọn bản cũ lỗi thì thôi */ }
+  return { checked: true, fixed };
+}
+
+module.exports = { readTgOptions, ensureTgOptionsOff, readTgProxy, writeTgProxy, matches, describe, isTgRunning };
