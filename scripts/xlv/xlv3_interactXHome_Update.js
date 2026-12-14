@@ -97,7 +97,7 @@
  *       ảnh của bài C" nếu 2 loại phần tử đó thuộc 2 tweet khác nhau
  *       đang cùng hiện trên màn hình.
  *   14. Số lượng "chuyến đi" giờ bị CHẶN theo thời lượng phiên thực tế
- *       (CONFIG.excursionTimeBudgetMs) -- trước đây random hoàn toàn
+ *       (planExcursions / CONFIG.excursionCostMs) -- trước đây random hoàn toàn
  *       độc lập với thời lượng phiên, nên 1 phiên chỉ 20-25s vẫn có
  *       thể roll ra 3-4 chuyến đi, không hợp lý (không người thật nào
  *       tạt qua vài chục giây mà nhảy tab 3-4 lần).
@@ -187,7 +187,7 @@ const CONFIG = {
   // Phân phối số lượng "chuyến đi" (0..5) -- LỆCH về 1-2 việc, hiếm khi
   // đủ cả 5. Index i = xác suất có đúng i chuyến đi. Đây là "mong
   // muốn" thô ban đầu -- số THỰC TẾ còn bị giới hạn thêm theo thời
-  // lượng phiên qua excursionTimeBudgetMs bên dưới (xem browseHomeVaried).
+  // lượng phiên qua excursionCostMs bên dưới (xem planExcursions).
   excursionCountWeights: [0.12, 0.3, 0.28, 0.16, 0.09, 0.05],
   // Ước lượng chi phí thời gian trung bình cho 1 chuyến đi (chuyển tab
   // + dwell + cuộn + quay lại Home) -- dùng để CHẶN số chuyến đi tối đa
@@ -195,7 +195,10 @@ const CONFIG = {
   // phiên chỉ 20-25s (kiểu "tạt qua xem nhanh") vẫn có thể roll ra 3-4
   // chuyến đi -- không hợp lý, không người thật nào tạt qua 22 giây mà
   // nhảy tab 4 lần.
-  excursionTimeBudgetMs: 8000,
+  // (14/12/2026) Thay bằng thời gian THẬT đo được của từng loại chuyến, tính cả lúc quay về Home -- trước đây tính chung 8s nên định 3 chuyến
+  // mà hết giờ khi mới đi được 1 (xem planExcursions).
+  excursionCostMs: { notifications: 13000, explore: 20000, messages: 10000, profile: 12000, bookmarks: 12000, sidebar: 17000, search: 19000, settings: 22000 },
+  excursionPlanGapMs: 8000, // khoảng đọc feed giữa 2 chuyến khi lên lịch
   // Trọng số CHỌN loại chuyến đi nào (không phải xác suất tuyệt đối,
   // chỉ là trọng số tương đối khi rút không hoàn lại) -- Notifications
   // và Explore đời thực được ghé nhiều hơn hẳn Messages/Bookmarks.
@@ -215,6 +218,7 @@ const CONFIG = {
   authorVisitChance: 0.03, // bấm thẳng vào trang người đăng
   otherTabChance: 0.3, // lúc định ghé Following: đổi sang tab riêng khác của tài khoản (VD "NFL") nếu có
   searchKeywords: [], // điền từ khoá riêng nếu muốn; để trống thì lấy từ thứ đang thấy trên feed
+  searchInterestChance: 0.3, // bao nhiêu phần tìm theo chủ đề quan tâm của profile (xem xlv1_homeMemory.js), còn lại theo thứ đang thấy trên feed
   searchOwnListChance: 0.6, // có điền danh sách trên thì bao nhiêu phần lấy từ đó
   followingTabVisitChance: 0.1, // mỗi nhịp nền, xác suất ghé "Following" thay vì đọc/cuộn bình thường
   maxConsecutiveErrors: 5, // lỗi liên tiếp quá số này -- tự tải lại Home để hồi phục
@@ -236,6 +240,12 @@ const CONFIG = {
   showNewPostsIgnoreMsRange: [15000, 40000], // đã "kệ" thì bao lâu sau mới xét lại -- không roll lại mỗi nhịp (roll mãi kiểu gì cũng trúng)
   showNewPostsScrollUpTicksRange: [2, 4], // số cú lướt lên sau khi bấm
   showNewPostsReadPauseMsRange: [2500, 7000], // "đợi 1 lúc" đọc bài mới trước khi lướt xuống lại
+
+  // Nút xanh "... posted" / "See new posts" nổi trên đầu feed khi có bài mới (14/12/2026)
+  newPostsPillClickChance: 0.35, // thấy nút thì bấm với xác suất này (jitter theo hồ sơ)
+  newPostsPillIgnoreMsRange: [20000, 50000], // xét rồi thì bao lâu sau mới xét lại
+  loadImageFactor: 1, // nhân chung cho tỉ lệ bấm "Load image" ở các trang ngoài Home (0 = không bấm)
+  memoryDir: '', // nơi lưu trí nhớ giữa các lần chạy; trống = <DATA_DIR>/home-memory
 
   // [UPDATE U2] Explore
   exploreTabsRange: [1, 3], // số tab con của Explore xem trong 1 chuyến (skimmer tối đa 2)
@@ -267,6 +277,7 @@ const OPEN_EXTRA_FACTOR = { skimmer: 0.6, browser: 1.0, reader: 1.5 };
 // mà interactXHome.js không có, vì mở bài ngẫu nhiên).
 const { pickSafeClickPoint } = require('xlv/xlv1_safeClickPoint');
 const { humanPause } = require('common/helpers');
+const homeMemory = require('xlv/xlv1_homeMemory'); // trí nhớ giữa các lần chạy + chủ đề quan tâm
 
 async function dismissRandomNotice(page, log, deps) {
   if (!deps || !deps.clickVisibly) return; // [UPDATE U4] không có deps thì thôi, không văng TypeError giữa chừng
@@ -454,6 +465,7 @@ function createProfile() {
     ambientMarginRatio: jitterValue(0.12, 0.35, 0.05, 0.22),
     // [UPDATE U1/U3] mỗi hồ sơ có xu hướng riêng: có người hay bấm "Show posts" hơn, có người hầu như không vào Settings
     showNewPostsClickChance: jitterValue(CONFIG.showNewPostsClickChance, 0.2, 0.4, 0.9),
+    newPostsPillClickChance: jitterValue(CONFIG.newPostsPillClickChance, 0.35, 0.15, 0.6),
     settingsVisitChance: jitterValue(CONFIG.settingsVisitChance, 0.4, 0.01, 0.08),
     exploreOpenTrendChance: jitterValue(CONFIG.exploreOpenTrendChance, 0.1, 0.5, 0.8), // [UPDATE U2] ~58-72% tuỳ hồ sơ
   };
@@ -728,16 +740,111 @@ function postMemory(page) {
   return b.memory || (b.memory = { read: new Set(), liked: new Set(), opened: new Set() });
 }
 
+// Chờ trang vừa mở hiện nội dung THẬT rồi mới đọc / lăn (14/12/2026, trước đây chờ cứng 1-3s nên hay rời Chat / thông báo khi còn vòng xoay).
+// Kiên nhẫn có hạn, rút mỗi lần theo tâm trạng: quá lâu thì chán, trả về false để nơi gọi đi ra.
+// Trả về 'loaded' / 'empty' (tải xong nhưng trang trống, VD chưa có bookmark nào -- liếc rồi ra, đừng lăn trang trống) / false (chán, bỏ).
+// opts.ready: hàm tự kiểm tra đã tải xong, thay cho cách nhìn mặc định (Chat nằm trong khung riêng).
+// opts.from: địa chỉ trang cũ -- còn ở địa chỉ đó thì nội dung đang thấy là của trang cũ, chưa tính. opts.home: cho phép đang ở Home (đổi tab trên Home).
+// Chỉ xét cột giữa -- cột phải cũng có trend / gợi ý follow, hiện sẵn từ trang trước.
+const inColumn = (...sels) => sels.map((x) => `[data-testid="primaryColumn"] ${x}`).join(', ');
+const PAGE_CONTENT = inColumn('[data-testid="tweet"]', '[data-testid="notification"]', '[data-testid="UserCell"]', '[data-testid="trend"]');
+async function waitLoaded(page, log, mood, what, opts = {}) {
+  const t0 = Date.now();
+  const patience = humanBetween(6000, 13000) * (mood.name === 'skimmer' ? 0.7 : mood.name === 'reader' ? 1.15 : 1);
+  const content = page.locator(opts.sel || PAGE_CONTENT);
+  let result = 'loaded';
+  for (let quiet = 0; ;) {
+    if (page.isClosed()) throw new Error('waitLoaded(): trang đã bị đóng.');
+    if (opts.ready) {
+      if (!isHomeUrl(page) && await opts.ready().catch(() => false)) break;
+    } else if ((opts.home || !isHomeUrl(page)) && page.url() !== opts.from) {
+      const seen = await content.evaluateAll((els) => els.some((el) => { const r = el.getBoundingClientRect(); return r.height > 10 && r.width > 10 && r.bottom > 60 && r.top < window.innerHeight - 20; })).catch(() => false);
+      if (seen) break;
+      // Trang trống thật (chưa có bookmark nào, tài khoản khoá...): không còn vòng xoay + có chữ, 3 lần nhìn liền đều vậy
+      const settled = await page.evaluate(() => {
+        const root = document.querySelector('[data-testid="primaryColumn"]') || document.querySelector('main');
+        if (!root) return false;
+        const spinning = [...root.querySelectorAll('[role="progressbar"]')].some((el) => { const r = el.getBoundingClientRect(); return r.height > 10 && r.bottom > 0 && r.top < window.innerHeight; });
+        return !spinning && root.innerText.trim().length > 60;
+      }).catch(() => false);
+      quiet = settled ? quiet + 1 : 0;
+      if (quiet >= 3) { result = 'empty'; break; }
+    }
+    if (Date.now() - t0 > patience) { log(`[browse] ${what} tải lâu quá (${Math.round((Date.now() - t0) / 1000)}s) -- chán, không xem nữa.`); return false; }
+    await page.waitForTimeout(randomBetween(250, 450));
+  }
+  if (Date.now() - t0 > 3000) log(`[browse] Đợi ${what} tải xong (${((Date.now() - t0) / 1000).toFixed(1)}s).`);
+  return result;
+}
+
+// Vào 1 trang để lướt: chờ tải. Trang trống thì liếc 1-3s rồi thôi. Trả về true nếu có gì để xem.
+async function somethingToRead(page, log, mood, what, opts = {}) {
+  const state = await waitLoaded(page, log, mood, what, opts);
+  if (state !== 'empty') return !!state;
+  log(`[browse] ${what}: chưa có gì -- liếc rồi ra.`);
+  await page.waitForTimeout(humanBetween(1000, 3000));
+  return false;
+}
+
+// Đang lướt trang KHÁC Home (tìm kiếm, trang cá nhân, chi tiết bài, History...): thỉnh thoảng bấm "Load image" cho ảnh mờ đang nhìn hiện rõ.
+// Không đụng ảnh của quảng cáo (bài không có giờ đăng). chance còn nhân theo độ tò mò ảnh của profile.
+async function loadVisibleImage(page, mood, chance) {
+  const b = page.__browse;
+  if (!b || !b.click || !hasTime(page, 5000)) return false;
+  if (Math.random() >= Math.min(0.85, chance * CONFIG.loadImageFactor * require('common/xlv1_humanInput').persona(page).mediaCuriosity)) return false;
+  const buttons = page.locator('[data-testid="primaryColumn"]').getByRole('button', { name: /^Load image\b/i });
+  const list = await buttons.evaluateAll((els) => els.map((el, i) => {
+    const r = el.getBoundingClientRect(), cy = r.top + r.height / 2, t = el.closest('[data-testid="tweet"]');
+    const top = document.elementFromPoint(r.left + r.width / 2, cy);
+    return { i, off: Math.abs(cy - window.innerHeight * 0.45), ok: r.height > 0 && cy > 90 && cy < window.innerHeight - 40 && !!top && el.contains(top) && !(t && !t.querySelector('a[href*="/status/"] time')) };
+  })).catch(() => []);
+  const pick = list.filter((x) => x.ok).sort((x, y) => x.off - y.off)[0]; // ảnh gần giữa màn hình nhất
+  if (!pick) return false;
+  if (!(await tryClick(page, buttons.nth(pick.i), b.click, b.log, 'nút Load image'))) return false;
+  for (const t0 = Date.now(); Date.now() - t0 < 8000;) {
+    if ((await buttons.count().catch(() => list.length)) < list.length) {
+      b.log('[browse] Bấm Load image cho ảnh hiện rõ (ngoài Home).');
+      await page.waitForTimeout(humanBetween(1200, 3800) * moodDwellScale(mood));
+      return true;
+    }
+    await page.waitForTimeout(250);
+  }
+  return false;
+}
+
+// Bấm vào phần chữ của bài để mở. Rê chuột tới nơi rồi MỚI chốt điểm (cách link ít nhất vài px): feed vừa xê dịch (bài mới chèn vào, ảnh vừa tải) thì ngắm lại, tối đa 3 lần
+// (14/12/2026, trước đây chốt điểm trước khi rê chuột / đóng popup nên có lúc bấm trúng avatar). Né link / hashtag / @tên nằm trong chữ.
+async function clickTweetText(page, text, moveMouseVisibly, clickVisibly, log, deps, what) {
+  await dismissRandomNotice(page, log, deps);
+  for (let i = 0; i < 3; i++) {
+    if (!(await centerInView(page, text))) return false;
+    const point = await pickSafeClickPoint(text).catch(() => null);
+    const before = await text.boundingBox({ timeout: 1000 }).catch(() => null);
+    if (!point || !before) return false;
+    await moveMouseVisibly(page, point.x, point.y);
+    await page.waitForTimeout(randomBetween(80, 260));
+    const now = await text.boundingBox({ timeout: 1000 }).catch(() => null);
+    const steady = now && Math.abs(now.x - before.x) < 3 && Math.abs(now.y - before.y) < 3;
+    const onText = steady && await text.evaluate((el, p) => { return [[0, 0], [-5, 0], [5, 0], [0, -4], [0, 4]].every(([dx, dy], i) => { const t = document.elementFromPoint(p.x + dx, p.y + dy); return i ? !t || !t.closest('a') || !el.contains(t) : !!t && el.contains(t) && !t.closest('a'); }); }, { x: point.x, y: point.y }, { timeout: 1000 }).catch(() => false);
+    if (onText) return tryClick(page, point, clickVisibly, log, what);
+  }
+  log(`[browse] Chưa ngắm trúng ${what} (feed xê dịch / bị che) -- thôi.`);
+  return false;
+}
+
 // Đang ở trang chi tiết bài / bài báo: đọc 1 lúc rồi lăn xuống xem bình luận / đọc tiếp. Số cú lăn rút mỗi lần theo tâm trạng,
 // có lúc chỉ đọc rồi ra luôn, có lúc kéo ngược lên 1 chút trước khi ra. Trả về số cú đã lăn.
 async function readDetail(page, moveMouseVisibly, mood, maxScrolls) {
   const scale = moodDwellScale(mood);
+  if (!(await waitLoaded(page, page.__browse?.log || (() => {}), mood, 'bài'))) return 0;
   await page.waitForTimeout(humanBetween(1500, 4000) * scale);
+  await loadVisibleImage(page, mood, 0.5);
   const n = maybeAbandonEarly(mood, randomInt(0, mood.name === 'skimmer' ? Math.max(1, maxScrolls - 1) : maxScrolls));
   for (let i = 0; i < n; i++) {
     if (Math.random() < 0.4) await ambientMouseMove(page, moveMouseVisibly);
     await momentumScroll(page, randomBetween(220, 600));
     await page.waitForTimeout(humanBetween(1000, 3600) * scale);
+    await loadVisibleImage(page, mood, 0.15);
   }
   if (n > 1 && Math.random() < 0.2) {
     await momentumScroll(page, -randomBetween(150, 500));
@@ -829,9 +936,14 @@ function browseState(page) {
 // Không cái nào bấm nút gây thay đổi trên tài khoản (follow / like / repost / bookmark...). Trước mỗi bước đi sâu đều hỏi hasTime().
 // ===================================================================
 
+// Thời gian phải chừa cho các chuyến đi đã định mà chưa tới lượt -- đang đọc mà sa đà thì các chuyến đó không bao giờ tới lượt (14/12/2026).
+function reservedMs(page) {
+  return page.__browse?.reserved ? page.__browse.reserved() : 0;
+}
+
 // Phiên còn đủ giờ để làm thêm 1 bước không -- sắp hết phiên thì thôi, không đi sâu thêm.
 function hasTime(page, ms) {
-  return browseState(page).msLeft > ms;
+  return browseState(page).msLeft - reservedMs(page) > ms;
 }
 
 // Quay ra Home sau khi đi sâu vào trang khác: hay bấm mũi tên lùi trên đầu trang (giữ nguyên chỗ đang đọc trên feed), có lúc bấm thẳng tab Home.
@@ -860,6 +972,7 @@ async function skimList(page, moveMouseVisibly, mood, min, max) {
     if (Math.random() < 0.4) await ambientMouseMove(page, moveMouseVisibly);
     await momentumScroll(page, randomBetween(250, 650));
     await page.waitForTimeout(humanBetween(1000, 3600) * scale);
+    await loadVisibleImage(page, mood, 0.22);
   }
 }
 
@@ -869,15 +982,16 @@ async function openListedPost(page, log, moveMouseVisibly, clickVisibly, mood, d
   const idxs = shuffle(await inViewportIndexes(page, tweets.locator('[data-testid="tweetText"]')));
   const texts = tweets.locator('[data-testid="tweetText"]');
   for (const i of idxs.slice(0, 3)) {
-    const text = texts.nth(i);
+    // Không có giờ đăng = quảng cáo; đã mở rồi thì thôi. Có link thì bám theo link -- số thứ tự trỏ sang bài khác khi X thêm / bớt bài
+    const key = await tweetKey(texts.nth(i).locator('xpath=ancestor::*[@data-testid="tweet"][1]'));
+    if (!key || postMemory(page).opened.has(key)) continue;
+    const text = tweets.filter({ has: page.locator(`a[href="${key}"]:has(time)`) }).first().locator('[data-testid="tweetText"]').first();
     if (!(await centerInView(page, text))) continue;
-    const point = await pickSafeClickPoint(text).catch(() => null); // né link / hashtag / @tên nằm trong chữ
-    if (!point) continue;
     const before = page.url();
-    await dismissRandomNotice(page, log, deps);
-    if (!(await tryClick(page, point, clickVisibly, log, 'bài trong danh sách'))) return false;
+    if (!(await clickTweetText(page, text, moveMouseVisibly, clickVisibly, log, deps, 'bài trong danh sách'))) return false;
     const ok = await page.waitForURL((u) => u.href !== before && /\/status\/\d+/.test(u.pathname), { timeout: 8000 }).then(() => true).catch(() => false);
-    if (!ok) return false;
+    if (!ok) { log('[browse] Bấm bài trong danh sách nhưng không mở ra -- lướt tiếp.'); return false; }
+    postMemory(page).opened.add(key);
     log('[browse] Mở 1 bài trong danh sách ra đọc...');
     await readDetail(page, moveMouseVisibly, mood, 2);
     const back = page.locator('[data-testid="app-bar-back"]').first();
@@ -902,6 +1016,7 @@ async function switchSubTab(page, log, clickVisibly, names) {
   const name = ((await tab.innerText({ timeout: 1000 }).catch(() => '')) || '?').trim();
   if (!(await tryClick(page, tab, clickVisibly, log, `tab ${name}`))) return null;
   await page.waitForTimeout(humanBetween(1200, 3000));
+  await waitLoaded(page, log, { name: 'browser' }, `tab ${name}`);
   return name;
 }
 
@@ -923,6 +1038,8 @@ async function expandShowMore(page, log, moveMouseVisibly, clickVisibly, tweet, 
   await dismissRandomNotice(page, log, deps);
   if (!(await tryClick(page, more, clickVisibly, log, 'Show more'))) return 'none';
   await page.waitForTimeout(randomBetween(500, 1100));
+  // Mạng chậm thì chữ bung ra / trang bài mở muộn -- chờ 1 trong 2 rồi mới kết luận
+  for (const t0 = Date.now(); Date.now() - t0 < 5000 && page.url() === url && await more.isVisible().catch(() => false);) await page.waitForTimeout(250);
   if (page.url() !== url) { // bài rất dài: X mở hẳn trang bài thay vì bung tại chỗ
     log('[browse] Bấm Show more, X mở trang bài -- đọc ở đó.');
     await readDetail(page, moveMouseVisibly, mood, 3);
@@ -932,6 +1049,7 @@ async function expandShowMore(page, log, moveMouseVisibly, clickVisibly, tweet, 
   const after = ((await text.innerText({ timeout: 1000 }).catch(() => '')) || '').length;
   const cps = require('common/xlv1_humanInput').persona(page).readCps;
   let left = Math.min(22000, Math.max(1200, (Math.max(0, after - before) / cps) * 1000 * randomBetween(0.6, 1) * moodDwellScale(mood)));
+  left = Math.min(left, Math.max(4000, browseState(page).msLeft - reservedMs(page))); // còn việc đã định thì không sa đà hết giờ vào 1 bài
   log(`[browse] Bấm Show more, đọc nốt phần còn lại (${Math.max(0, after - before)} ký tự)...`);
   for (let i = 0; i < 6 && left > 0; i++) {
     const b = await text.boundingBox({ timeout: 1000 }).catch(() => null);
@@ -953,6 +1071,7 @@ async function readAuthorPage(page, log, moveMouseVisibly, clickVisibly, mood, d
   const cps = require('common/xlv1_humanInput').persona(page).readCps;
   await page.waitForTimeout(Math.min(9000, humanBetween(1200, 3000) + (bio / cps) * 1000 * randomBetween(0.5, 1)) * scale);
   if (Math.random() < 0.15) { log('[author] Liếc bio rồi ra luôn.'); return; }
+  if (!(await somethingToRead(page, log, mood, 'bài của người này'))) return;
   if (hasTime(page, 14000) && Math.random() < 0.3) {
     const name = await switchSubTab(page, log, clickVisibly, /^(Replies|Media|Highlights|Articles)$/i);
     if (name) log(`[author] Xem tab ${name} của người này.`);
@@ -1025,7 +1144,7 @@ async function openQuotedPost(page, log, moveMouseVisibly, clickVisibly, tweet, 
 
 // Trang kết quả tìm kiếm / trend: nhìn kết quả -> lướt -> có lúc đổi sang Latest / Media -> có lúc mở 1 bài.
 async function readSearchResults(page, log, moveMouseVisibly, clickVisibly, mood, deps) {
-  await page.locator('[data-testid="tweet"], [data-testid="UserCell"]').first().waitFor({ state: 'visible', timeout: 10000 }).catch(() => {});
+  if (!(await somethingToRead(page, log, mood, 'kết quả', { sel: inColumn('[data-testid="tweet"]', '[data-testid="UserCell"]') }))) return;
   await page.waitForTimeout(humanBetween(1500, 3800) * moodDwellScale(mood));
   await skimList(page, moveMouseVisibly, mood, 1, 2);
   if (hasTime(page, 12000) && Math.random() < 0.35) {
@@ -1063,8 +1182,10 @@ async function checkSidebar(page, log, moveMouseVisibly, clickVisibly, mood, dep
   if (Math.random() < 0.15) { log('[sidebar] Đọc lướt cột phải, không bấm gì.'); return; }
   const before = page.url();
   await dismissRandomNotice(page, log, deps);
-  // Bấm nửa trái -- góc phải có nút "..." mở menu
-  if (!(await tryClick(page, { x: box.x + box.width * 0.08, y: box.y + box.height * 0.3, width: box.width * 0.4, height: box.height * 0.4 }, clickVisibly, log, 'mục ở cột phải'))) return;
+  // Đo lại ngay trước khi bấm -- cột phải có thể vừa trôi trong lúc đọc. Bấm nửa trái: góc phải có nút "..." mở menu
+  const at = await item.boundingBox({ timeout: 1000 }).catch(() => null);
+  if (!at || !(await centerInView(page, item))) { log('[sidebar] Mục vừa nhìn trôi mất -- thôi.'); return; }
+  if (!(await tryClick(page, { x: at.x + at.width * 0.08, y: at.y + at.height * 0.3, width: at.width * 0.4, height: at.height * 0.4 }, clickVisibly, log, 'mục ở cột phải'))) return;
   if (!(await page.waitForURL((u) => u.href !== before, { timeout: 10000 }).then(() => true).catch(() => false))) {
     log(`[sidebar] Bấm "${label}" nhưng trang không chuyển -- bỏ qua.`);
     await page.keyboard.press('Escape').catch(() => {});
@@ -1081,8 +1202,17 @@ async function checkSidebar(page, log, moveMouseVisibly, clickVisibly, mood, dep
 // Từ khoá để tìm: lấy từ thứ ĐANG THẤY trên màn hình (hashtag / $mã trong bài, trend cột phải, tên người đăng) -- người thật hay tìm cái vừa
 // đọc thấy, và mỗi tài khoản tự ra từ khoá khác nhau. Có điền CONFIG.searchKeywords thì một phần lấy từ đó. Chỉ lấy chữ gõ được bằng bàn phím US.
 async function pickSearchKeyword(page) {
-  const ok = (s) => /^[\x20-\x7e]{3,28}$/.test(s) && /[a-z]{2}/i.test(s) && !/https?:|\.com\b/i.test(s);
-  if (CONFIG.searchKeywords.length && Math.random() < CONFIG.searchOwnListChance) return shuffle(CONFIG.searchKeywords)[0];
+  const mem = page.__browse?.saved;
+  const fresh = (s) => !(mem && homeMemory.searchedRecently(mem, s)); // không tìm lại từ vừa tìm mấy hôm trước
+  const ok = (s) => /^[\x20-\x7e]{3,28}$/.test(s) && /[a-z]{2}/i.test(s) && !/https?:|\.com\b/i.test(s) && fresh(s);
+  if (CONFIG.searchKeywords.length && Math.random() < CONFIG.searchOwnListChance) {
+    const own = shuffle(CONFIG.searchKeywords).find(fresh);
+    if (own) return own;
+  }
+  if (mem && Math.random() < CONFIG.searchInterestChance) {
+    const own = shuffle(homeMemory.interestKeywords(mem)).find(ok);
+    if (own) return own;
+  }
   const seen = await page.evaluate(() => {
     const on = (el) => { const r = el.getBoundingClientRect(); return r.height > 0 && r.bottom > 0 && r.top < window.innerHeight; };
     const lines = (sel) => [...document.querySelectorAll(sel)].filter(on).map((e) => e.innerText.trim());
@@ -1115,6 +1245,7 @@ async function checkSearch(page, log, moveMouseVisibly, clickVisibly, mood, deps
     const before = page.url();
     await deps.typeVisibly(page, box, keyword);
     log(`[search] Gõ tìm "${keyword}"...`);
+    page.__browse?.saved?.keywords.push({ k: keyword, t: Date.now() });
     await page.waitForTimeout(humanBetween(700, 2200)); // nhìn lại chữ vừa gõ + danh sách gợi ý
     const tips = page.locator('[data-testid="typeaheadResult"]');
     const idxs = (await inViewportIndexes(page, tips)).slice(0, 4);
@@ -1211,12 +1342,20 @@ async function readAndScrollBeat(page, log, moveMouseVisibly, clickVisibly, canL
   let openedThisBeat = false; // mỗi nhịp chỉ mở 1 thứ (ảnh HOẶC bài báo HOẶC chi tiết bài) -- người thật không mở liền mấy thứ của cùng 1 bài
   const memory = postMemory(page);
   // Sắp hết phiên thì không mở thêm ảnh / bài báo / chi tiết bài -- người sắp tắt app chỉ đọc nốt rồi thôi.
-  const openFactor = session.nearEnd ? 0 : (OPEN_EXTRA_FACTOR[mood.name] ?? 1);
+  // Sắp tới lượt 1 chuyến đi đã định mà giờ còn ít thì cũng bớt mở thêm, để chuyến đó còn kịp.
+  let openFactor = session.nearEnd ? 0 : (OPEN_EXTRA_FACTOR[mood.name] ?? 1) * (hasTime(page, 8000) ? 1 : 0.3);
 
   // Ngay sau 1 lần lướt nhanh: khả năng dừng đọc tăng 1.3-1.8 lần (rút thăm mỗi lần), kẹp tối đa 0.85. Mỏi dần thì giảm.
   const postBurstBoost = page.__postBurst ? humanBetween(1.3, 1.8) : 1;
   page.__postBurst = false;
-  const stopsToRead = lookedBack || Math.random() < Math.min(0.85, humanBetween(mood.readChance[0], mood.readChance[1]) * postBurstBoost * (1 - tired));
+  const saved = page.__browse?.saved; // trí nhớ giữa các lần chạy (chủ đề quan tâm...)
+  const topicOf = async (tweet) => (saved && tweet ? homeMemory.matchInterest(saved, await tweet.locator('[data-testid="tweetText"]').first().innerText({ timeout: 500 }).catch(() => '')) : null);
+  let stopsToRead = lookedBack || Math.random() < Math.min(0.85, humanBetween(mood.readChance[0], mood.readChance[1]) * postBurstBoost * (1 - tired));
+  // Định lướt qua nhưng thấy bài đúng chủ đề mình thích -> có lúc dừng lại đọc luôn
+  if (!stopsToRead && Math.random() < 0.3 * (1 - tired)) {
+    const topic = await topicOf((await mostVisibleTweet(page))?.tweet);
+    if (topic) { stopsToRead = true; log(`[browse] Thấy bài đúng chủ đề quan tâm (${topic}) -- dừng lại đọc.`); }
+  }
   if (stopsToRead) {
     page.__glanceStreak = 0;
     // Xác định ĐÚNG 1 "bài đang đọc" (tweet rõ nhất trong viewport) MỘT
@@ -1251,6 +1390,13 @@ async function readAndScrollBeat(page, log, moveMouseVisibly, clickVisibly, canL
     if (key && memory.read.has(key)) readMs = Math.max(700, readMs * randomBetween(0.2, 0.45)); // bài đã đọc kỹ rồi, gặp lại chỉ liếc
     const firstRead = key && !memory.read.has(key);
     if (key) memory.read.add(key);
+    // Đúng chủ đề quan tâm: đọc lâu hơn, dễ mở xem / like hơn. Không đúng: lướt nhanh hơn chút. Hệ số rút mỗi bài.
+    const interested = !!(await topicOf(currentTweet));
+    readMs = Math.min(20000, readMs * (interested ? randomBetween(1.05, 1.4) : randomBetween(0.8, 1)));
+    // Sắp tới giờ ghé trang khác: đọc lướt nốt rồi đi, đừng sa đà vào 1 bài tới hết phiên. Thỉnh thoảng vẫn mải đọc mà lỡ chuyến (14/12/2026)
+    const tripIn = (page.__browse?.nextTripAt?.() ?? Infinity) - Date.now();
+    if (Math.random() < 0.85) readMs = Math.min(readMs, Math.max(randomBetween(2500, 5500), tripIn + randomBetween(500, 4000)));
+    openFactor *= interested ? randomBetween(1.1, 1.4) : randomBetween(0.75, 1);
     // Bài có video đang tự chạy: thỉnh thoảng đưa chuột lên video xem (tuỳ độ tò mò của profile), đôi khi bật tiếng nghe thử rồi tắt lại.
     const video = currentTweet ? currentTweet.locator('[data-testid="videoPlayer"]').first() : null;
     // Hỏi isVisible() TRƯỚC (trả lời ngay): bài không có video mà gọi thẳng boundingBox() thì Playwright chờ đủ 30s -> đứng im bất thường (sửa 14/12/2026).
@@ -1282,7 +1428,7 @@ async function readAndScrollBeat(page, log, moveMouseVisibly, clickVisibly, canL
 
     // Đang dừng đọc -- thỉnh thoảng like ĐÚNG bài đang xem.
     if (key && canLike && !memory.liked.has(key) && // không có key = quảng cáo -> không like / không mở
-         Math.random() < mood.likeChance) {
+         Math.random() < Math.min(0.6, mood.likeChance * (interested ? 1.3 : 0.85))) {
       const likeBtn = currentTweet.locator('[data-testid="like"]').first();
       // Nút like đang khuất dưới mép màn hình (bài dài, vừa bấm Show more...) -> lăn tới nó trước; đã trôi quá xa thì thôi
       if (!(await centerInView(page, likeBtn))) {
@@ -1318,7 +1464,7 @@ async function readAndScrollBeat(page, log, moveMouseVisibly, clickVisibly, canL
         }
         if (openIt && await tryClick(page, photo, clickVisibly, log, 'ảnh/video')) {
           // Ảnh mở viewer (URL đổi thành .../photo/1 hoặc .../video/1); video có khi chỉ phát / dừng ngay trong bài -> không có gì để đóng
-          const viewerOpened = await page.waitForURL((u) => /\/status\/\d+\/(photo|video)\//.test(u.pathname), { timeout: 3000 }).then(() => true).catch(() => false);
+          const viewerOpened = await page.waitForURL((u) => /\/status\/\d+\/(photo|video)\//.test(u.pathname), { timeout: await photo.locator('[data-testid="videoPlayer"]').count().catch(() => 0) ? 3000 : 7000 }).then(() => true).catch(() => false); // ảnh luôn mở viewer, mạng chậm thì mở muộn
           log(viewerOpened ? '[browse] Xem ảnh/video trong bài đang đọc...' : '[browse] Bấm vào ảnh/video, xem ngay trong bài...');
           openedThisBeat = true;
           if (key) memory.opened.add(key);
@@ -1424,57 +1570,30 @@ async function readAndScrollBeat(page, log, moveMouseVisibly, clickVisibly, canL
   for (const i of order) {
     openKey = await tweetKey(tweets.nth(i));
     if (!openKey || memory.opened.has(openKey)) continue; // không có giờ đăng = quảng cáo -> bỏ qua
-    tweet = tweets.nth(i);
+    tweet = tweets.filter({ has: page.locator(`a[href="${openKey}"]:has(time)`) }).first(); // bám theo link, không theo số thứ tự
     break;
   }
   if (!tweet) log('[browse] Không có bài nào đang hiện đủ chữ để mở -- lướt tiếp.');
 
   if (tweet) {
     const tweetText = tweet.locator('[data-testid="tweetText"]').first();
-    const hasText = (await tweetText.count().catch(() => 0)) > 0;
-
     const beforeUrl = page.url();
     let opened = false;
 
     log('[browse] Mở xem 1 bài, đang chờ xác nhận...');
 
     try {
-      let clicked = false;
-
-      if (hasText) {
-        // Tìm điểm click an toàn, tránh mention, hashtag và link.
-        const safePoint = await pickSafeClickPoint(tweetText);
-
-        if (safePoint) {
-          await ambientMouseMove(page, moveMouseVisibly);
-          await dismissRandomNotice(page, log, deps);
-
-          clicked = await clickVisibly(page, safePoint);
-        } else {
-          await dismissRandomNotice(page, log, deps);
-
-          clicked = await clickVisibly(page, tweet);
-        }
-      } else {
-        // Tweet chỉ có ảnh/video hoặc không có tweetText.
-        await dismissRandomNotice(page, log, deps);
-
-        clicked = await clickVisibly(page, tweet);
-      }
-
-      if (!clicked) {
-        throw new Error('clickVisibly trả về false');
+      if (!(await clickTweetText(page, tweetText, moveMouseVisibly, clickVisibly, log, deps, 'bài đang xem'))) {
+        throw new Error('không bấm được vào phần chữ của bài');
       }
 
       // Điều kiện 1: URL phải chuyển sang trang chi tiết post.
       const reachedPostUrl = await page
         .waitForURL(
-          url =>
-            url.href !== beforeUrl &&
-            /\/status\/\d+(?:\/|$)/.test(url.pathname),
+          url => url.href !== beforeUrl, // trang đổi sang chỗ khác là biết ngay, không đứng chờ hết 10s
           { timeout: 10000 }
         )
-        .then(() => true)
+        .then(() => /\/status\/\d+(?:\/|$)/.test(new URL(page.url()).pathname))
         .catch(() => false);
 
       if (!reachedPostUrl) {
@@ -1533,6 +1652,8 @@ async function readAndScrollBeat(page, log, moveMouseVisibly, clickVisibly, canL
       ).catch(err => {
         log(`[browse] Không quay lại Home được: ${err.message}`);
       });
+    } else if (isHomeUrl(page)) {
+      log('[browse] Vẫn ở Home -- lướt tiếp.'); // bấm hụt mà trang không đổi thì không có gì phải hồi phục
     } else {
       // Click không mở được post: không gọi goBack().
       log(
@@ -1640,6 +1761,7 @@ async function readTopicPage(page, log, moveMouseVisibly, clickVisibly, deps) {
   const closePrompt = (ms) => closeTopicPrompt(page, log, clickVisibly, ms);
   try {
     await closePrompt(5000);
+    if (!(await waitLoaded(page, log, mood, 'trang chủ đề'))) return;
     await page.waitForTimeout(humanBetween(1000, 2800));
     await skimList(page, moveMouseVisibly, mood, 1, 2);
     await closePrompt(300); // hộp có khi hiện muộn
@@ -1676,9 +1798,12 @@ async function visitFollowingTab(page, log, moveMouseVisibly, clickVisibly,deps)
   }
   if (name !== 'Following') await closeTopicPrompt(page, log, clickVisibly, 500);
   await page.waitForTimeout(randomBetween(1500, 3500));
+  await waitLoaded(page, log, { name: 'browser' }, `tab ${name}`, { home: true });
 
   const ticks = randomInt(1, 2);
   for (let i = 0; i < ticks; i++) {
+    // Trang chủ đề có khi mở ra MUỘN (mạng chậm) -- lúc đó không còn ở Home nữa, phải đọc theo kiểu trang chủ đề rồi quay ra
+    if (!isHomeUrl(page)) return readTopicPage(page, log, moveMouseVisibly, clickVisibly, deps);
     if (Math.random() < 0.6) await ambientMouseMove(page, moveMouseVisibly); // không phải lần cuộn nào cũng cần di chuột trước
     await momentumScroll(page, randomBetween(200, 500));
     await page.waitForTimeout(randomBetween(800, 2000));
@@ -1742,6 +1867,7 @@ async function checkNotifications(page, log, moveMouseVisibly, clickVisibly, moo
     await clickVisibly(page, tab.first());
     log('[browse] Ghé xem Thông báo...');
     const scale = moodDwellScale(mood);
+    if (!(await waitLoaded(page, log, mood, 'Thông báo', { sel: inColumn('article') }))) return;
     await page.waitForTimeout(humanBetween(1500, 3500) * scale);
 
     // Thỉnh thoảng chỉ LIẾC qua rồi rời đi ngay, không bấm vào thông báo
@@ -1759,9 +1885,15 @@ async function checkNotifications(page, log, moveMouseVisibly, clickVisibly, moo
       if (count > 0) {
         const item = items.nth(visibleItemIdxs[randomInt(0, count - 1)]);
         await dismissRandomNotice(page, log, deps);
+        const listUrl = page.url();
         if (await tryClick(page, item, clickVisibly, log, 'thông báo')) {
           log('[browse] Xem 1 thông báo...');
-          await page.waitForTimeout(randomBetween(1500, 3500) * scale);
+          // Có thông báo bấm vào không mở trang nào -> đọc ngay tại danh sách
+          const moved = await page.waitForURL((u) => u.href !== listUrl, { timeout: 6000 }).then(() => true).catch(() => false);
+          if (!moved || await waitLoaded(page, log, mood, 'nội dung thông báo', { from: listUrl })) {
+            await page.waitForTimeout(humanBetween(1800, 5000) * scale);
+            if (moved && Math.random() < 0.45) await skimList(page, moveMouseVisibly, mood, 1, 2);
+          }
         }
       }
     } else {
@@ -1824,22 +1956,24 @@ async function openRandomTrend(page, log, moveMouseVisibly, clickVisibly, mood, 
   await page.waitForTimeout(randomBetween(500, 1400));
 
   // Bấm vào PHẦN CHỮ bên trái của trend -- góc phải có nút "..." (caret) mở menu "Not interested", bấm trúng là ra popup
-  const box = await trend.boundingBox().catch(() => null);
-  if (!box) return false;
   const before = page.url();
   await dismissRandomNotice(page, log, deps);
+  const box = await trend.boundingBox({ timeout: 1000 }).catch(() => null); // đo SAU khi đóng popup -- đóng xong danh sách có thể xê dịch
+  if (!box) return false;
   await clickVisibly(page, { x: box.x + box.width * randomBetween(0.08, 0.3), y: box.y + box.height * 0.2, width: box.width * 0.3, height: box.height * 0.6 });
   const moved = await page.waitForURL((u) => u.href !== before, { timeout: 10000 }).then(() => true).catch(() => false);
   if (!moved) { log(`[explore] Bấm trend "${label}" nhưng trang không chuyển -- bỏ qua.`); await page.keyboard.press('Escape').catch(() => {}); return false; }
 
   log(`[explore] Mở trend: ${label}`);
   const scale = moodDwellScale(mood);
+  if (!(await somethingToRead(page, log, mood, 'kết quả', { sel: inColumn('[data-testid="tweet"]'), from: before }))) return true;
   await page.waitForTimeout(humanBetween(2000, 4500) * scale);
   let reads = maybeAbandonEarly(mood, mood.name === 'skimmer' ? randomInt(1, 2) : randomInt(1, 3));
   for (let i = 0; i < reads; i++) {
     if (Math.random() < 0.6) await ambientMouseMove(page, moveMouseVisibly);
     await momentumScroll(page, randomBetween(250, 600));
     await page.waitForTimeout(randomBetween(1200, 3000) * scale);
+    await loadVisibleImage(page, mood, 0.22);
   }
   return true;
 }
@@ -1867,6 +2001,7 @@ async function checkExplore(page, log, moveMouseVisibly, clickVisibly, mood, dep
     await clickVisibly(page, tab.first());
     log('[browse] Ghé xem Explore/Trending...');
     const scale = moodDwellScale(mood);
+    if (!(await waitLoaded(page, log, mood, 'Explore', { sel: inColumn('[data-testid="trend"]', '[data-testid="tweet"]', '[data-testid^="news_"]') }))) return;
     await page.waitForTimeout(humanBetween(1500, 3500) * scale);
 
     const [minTabs, maxTabs] = CONFIG.exploreTabsRange;
@@ -1918,6 +2053,19 @@ async function checkMessages(page, log, moveMouseVisibly, clickVisibly, mood,dep
     await dismissRandomNotice(page, log, deps);
     await clickVisibly(page, tab.first());
     log('[browse] Ghé check tin nhắn...');
+    // Khung Chat hiện trước, danh sách còn là các ô xám -- có chữ thật trong danh sách mới là tải xong
+    const passcode = page.locator('[data-testid="pin-code-input-container"]').first();
+    const inbox = page.locator('[data-testid="dm-inbox-panel"]').first();
+    const ready = async () => await passcode.isVisible() || (await inbox.isVisible() && (await inbox.innerText({ timeout: 500 })).trim().length > 25);
+    if (!(await waitLoaded(page, log, mood, 'Chat', { ready }))) return;
+    const saved = page.__browse?.saved;
+    const locked = await passcode.isVisible().catch(() => false);
+    if (saved) saved.chatLocked = locked; // bị khoá thì các lần chạy sau ít ghé Chat hơn
+    if (locked) {
+      log('[browse] Chat đòi mã passcode -- không nhập, nhìn rồi ra.');
+      await page.waitForTimeout(humanBetween(1000, 3000));
+      return;
+    }
     await page.waitForTimeout(humanBetween(1500, 4000) * moodDwellScale(mood));
   } finally {
     await backToHome(page, log, moveMouseVisibly, clickVisibly, deps).catch(() => {}); // [UPDATE U4] truyền deps
@@ -1933,6 +2081,7 @@ async function checkProfile(page, log, moveMouseVisibly, clickVisibly, mood, dep
     await clickVisibly(page, tab.first());
     log('[browse] Ghé xem bài viết của mình...');
     const scale = moodDwellScale(mood);
+    if (!(await somethingToRead(page, log, mood, 'trang của mình'))) return;
     await page.waitForTimeout(humanBetween(1500, 3500) * scale);
 
     let scrollCount = mood.name === 'skimmer' ? randomInt(0, 2) : randomInt(1, 3);
@@ -1941,6 +2090,7 @@ async function checkProfile(page, log, moveMouseVisibly, clickVisibly, mood, dep
       if (Math.random() < 0.6) await ambientMouseMove(page, moveMouseVisibly); // không phải lần cuộn nào cũng cần di chuột trước
       await momentumScroll(page, randomBetween(200, 550));
       await page.waitForTimeout(randomBetween(1000, 2500) * scale);
+      await loadVisibleImage(page, mood, 0.2);
     }
   } finally {
     await backToHome(page, log, moveMouseVisibly, clickVisibly, deps).catch(() => {}); // [UPDATE U4] truyền deps
@@ -1957,6 +2107,7 @@ async function checkBookmarks(page, log, moveMouseVisibly, clickVisibly, mood,de
     await clickVisibly(page, link.first());
     log('[browse] Ghé xem Bookmarks...');
     const scale = moodDwellScale(mood);
+    if (!(await somethingToRead(page, log, mood, 'Bookmarks'))) return;
     await page.waitForTimeout(humanBetween(1500, 3500) * scale);
 
     let scrollCount = mood.name === 'skimmer' ? randomInt(0, 1) : randomInt(1, 2);
@@ -1965,6 +2116,7 @@ async function checkBookmarks(page, log, moveMouseVisibly, clickVisibly, mood,de
       if (Math.random() < 0.6) await ambientMouseMove(page, moveMouseVisibly); // không phải lần cuộn nào cũng cần di chuột trước
       await momentumScroll(page, randomBetween(200, 550));
       await page.waitForTimeout(randomBetween(1000, 2500) * scale);
+      await loadVisibleImage(page, mood, 0.2);
     }
   } finally {
     await backToHome(page, log, moveMouseVisibly, clickVisibly, deps).catch(() => {}); // [UPDATE U4] truyền deps
@@ -2178,6 +2330,55 @@ async function maybeClickShowNewPosts(page, log, moveMouseVisibly, clickVisibly,
   return true;
 }
 
+// Nút xanh nổi trên đầu feed ("... posted" / "See new posts") khi có bài mới (14/12/2026): có lúc bấm -> X đưa lên đầu feed -> đọc bài mới -> lướt tiếp.
+// Nút này hiện gần như suốt phiên nên phần lớn là kệ, tối đa 2 lần / phiên. Trả về true nếu đã bấm.
+async function maybeClickNewPostsPill(page, log, moveMouseVisibly, clickVisibly, mood, deps, state) {
+  if (state.pillClicks >= 2 || Date.now() < state.pillIgnoredUntil) return false;
+  const pill = page.locator('[data-testid="primaryColumn"] button').filter({ has: page.locator('[data-testid="pillLabel"]') }).first();
+  if (!(await pill.isVisible().catch(() => false))) return false;
+  // Đang lướt xuống thì X giấu nút ra sau thanh tab (vẫn "visible" trên DOM) -- mắt không thấy thì không bấm, lướt lên nút trồi ra mới xét
+  const onTop = await pill.evaluate((el) => { const r = el.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!t && el.contains(t); }, undefined, { timeout: 1000 }).catch(() => false);
+  if (!onTop) return false;
+  state.pillIgnoredUntil = Date.now() + randomBetween(...CONFIG.newPostsPillIgnoreMsRange);
+  if (Math.random() >= PROFILE.newPostsPillClickChance) return false;
+  await dismissRandomNotice(page, log, deps);
+  if (!(await tryClick(page, pill, clickVisibly, log, 'nút bài mới'))) return false;
+  state.pillClicks++;
+  log('[browse] Bấm nút xanh có bài mới, lên đầu feed đọc...');
+  await page.waitForTimeout(randomBetween(700, 1600));
+  for (const t0 = Date.now(); Date.now() - t0 < 5000 && await page.evaluate(() => window.scrollY).catch(() => 0) > 150;) await page.waitForTimeout(250); // chờ trang trượt lên đầu
+  await waitLoaded(page, log, mood, 'bài mới', { home: true });
+  if (Math.random() < 0.5) await ambientMouseMove(page, moveMouseVisibly);
+  await page.waitForTimeout(humanBetween(...CONFIG.showNewPostsReadPauseMsRange) * moodDwellScale(mood));
+  return true;
+}
+
+// Lên lịch chuyến đi cho VỪA thời lượng phiên (14/12/2026): xếp lần lượt theo thời gian thật từng loại, chuyến nào không vừa thì bỏ, rồi chia
+// khoảng trống còn dư ngẫu nhiên vào giữa -- phần dư cuối phiên lớn hơn chút vì các nhịp đọc hay kéo dài quá dự tính.
+// Trả về { names, offsets } (offsets = bao lâu sau lúc này thì tới lượt).
+function planExcursions(names, msAvailable, firstEarly = false) {
+  const kept = [];
+  const cost = (name) => CONFIG.excursionCostMs[name] || 15000;
+  let used = 3000; // lướt feed vài giây trước đã
+  for (const name of names) {
+    const need = cost(name) + (kept.length ? CONFIG.excursionPlanGapMs : 0);
+    if (used + need > msAvailable) continue;
+    kept.push(name); used += need;
+  }
+  const slack = Math.max(0, msAvailable - used);
+  const parts = kept.map(() => randomBetween(0.3, 1)).concat(randomBetween(0.9, 1.6));
+  const sum = parts.reduce((a, b) => a + b, 0);
+  let at = 3000;
+  const offsets = kept.map((name, i) => {
+    const wait = slack * parts[i] / sum;
+    at += i === 0 && firstEarly ? Math.min(5000, wait) : wait;
+    const start = at;
+    at += cost(name) + CONFIG.excursionPlanGapMs;
+    return start;
+  });
+  return { names: kept, offsets };
+}
+
 // Quỹ like cho CẢ phiên, tuỳ tâm trạng.
 function rollLikesBudget(mood) {
   if (mood.name === 'skimmer') return randomInt(0, 1);
@@ -2199,6 +2400,18 @@ function rollLikesBudget(mood) {
 //   Thời gian chạy hàm KHÔNG trừ vào thời lượng lướt -- deadline tự lùi lại đúng bằng thời gian hàm chiếm.
 // options.deadlineAt: mốc hết giờ của cả script (ms, 0 = không giới hạn) -- sắp hết giờ thì task làm ngay khi tới lượt, vẫn đọc đủ khoảng nghỉ giữa các việc (xem CONFIG.taskTimeEstimateMs).
 async function browseHomeVaried(page, log, deps = {}, options = {}) {
+  const saved = homeMemory.loadMemory(page.__profileId, CONFIG.memoryDir);
+  try {
+    return await runBrowseSession(page, log, deps, options, saved);
+  } finally { // phiên dừng giữa chừng vẫn nhớ những gì đã làm; ghi file lỗi thì thôi, không làm hỏng lượt chạy
+    try {
+      if (page.__browse?.memory) saved.read = [...page.__browse.memory.read];
+      homeMemory.saveMemory(page.__profileId, saved, CONFIG.memoryDir);
+    } catch (err) { log(`[browse] Không ghi được trí nhớ lướt Home (${err.message}) -- bỏ qua.`); }
+  }
+}
+
+async function runBrowseSession(page, log, deps, options, saved) {
   deps = { ambientMouseMove, ...deps }; // [UPDATE U4] nơi gọi chỉ truyền helpers (như ví dụ Usage) thì vẫn có ambientMouseMove cho dismissRandomNotice
   const { moveMouseVisibly, clickVisibly, showVisibleCursor } = deps;
   const taskQueue = options.tasks || [];
@@ -2230,6 +2443,11 @@ async function browseHomeVaried(page, log, deps = {}, options = {}) {
     endQuietMs: humanBetween(6000, 10000),
     lookBackChance: randomBetween(0.1, 0.2),
     alignChance: randomBetween(0.55, 0.85),
+    log,
+    click: clickVisibly,
+    saved,
+    memory: { read: new Set(saved.read), liked: new Set(), opened: new Set() }, // bài đã đọc kỹ ở các lần chạy trước: gặp lại chỉ liếc
+    reserved: () => 0, // đặt lại khi đã lên lịch chuyến đi (bên dưới)
   };
   page.__readMomentum = 1;
   page.__glanceStreak = 0;
@@ -2239,6 +2457,14 @@ async function browseHomeVaried(page, log, deps = {}, options = {}) {
   // Có thể được gọi khi đang ở trang khác (VD vừa check followers ở trang Profile) -- về Home trước khi bắt đầu lướt.
   const onHome = await isOnHome(page);
   if (!onHome) await backToHome(page, log, moveMouseVisibly, clickVisibly, deps).catch(() => {});
+
+  await waitLoaded(page, log, mood, 'feed', { home: true }); // lúc vào phiên feed có khi còn vòng xoay -- có bài rồi mới bắt đầu lướt
+
+  // Profile mới chưa có chủ đề quan tâm: nhìn feed thật của tài khoản mà đoán (X xếp feed theo cái tài khoản hay xem)
+  if (!saved.interests.length) {
+    homeMemory.learnInterests(saved, await page.locator('[data-testid="tweet"]:has(time) [data-testid="tweetText"]').allInnerTexts().catch(() => []));
+    log(`[browse] Chủ đề quan tâm của profile này: ${saved.interests.join(', ')}.`);
+  }
 
   // "Khựng lại" định thần vài giây ngay khi vừa vào Home -- người thật
   // không bấm cuộn ngay tích tắc khi trang vừa load xong.
@@ -2250,25 +2476,17 @@ async function browseHomeVaried(page, log, deps = {}, options = {}) {
   // RIÊNG -- đảm bảo 2 lần chạy không bao giờ giống nhau cả về "có làm
   // gì" lẫn "thứ tự làm".
   const allExcursions = Object.keys(CONFIG.excursionTypeWeights); // [UPDATE U3] lấy theo bể có trọng số, KHÔNG gồm settings (settings roll riêng bên dưới)
-  // Số chuyến đi "mong muốn" theo phân phối lệch, rồi CHẶN LẠI theo
-  // thời lượng phiên thực tế -- phiên càng ngắn thì càng ít chuyến đi
-  // khả thi, tránh trường hợp phiên 20s mà vẫn nhảy tab 3-4 lần.
-  // Tính cả khoảng đọc/lướt TỐI THIỂU bắt buộc giữa 2 chuyến (specialGapMsRange[0]) -- trước đây chỉ
-  // chia cho 8s/chuyến nên phiên 32s lập 3 chuyến nhưng thực tế không thể làm hết (27/11/2026).
-  // Người mở X ~30s thường chỉ ghé 1-2 chỗ, lướt ~1 phút mới ghé 3-4 chỗ.
-  const maxAffordableExcursions = Math.max(
-    0,
-    Math.floor((durationMs - CONFIG.settleInPauseMsRange[1]) / (CONFIG.excursionTimeBudgetMs + CONFIG.specialGapMsRange[0]))
-  );
-  const excursionCount = Math.min(rollExcursionCount(allExcursions.length, PROFILE.excursionCountWeights), maxAffordableExcursions);
-  const excursions = shuffle(pickWeightedExcursions(excursionCount));
+  // Số chuyến đi "mong muốn" theo phân phối lệch; có vừa thời lượng phiên hay không thì planExcursions bên dưới lo.
+  const excursionCount = rollExcursionCount(allExcursions.length, PROFILE.excursionCountWeights);
+  // Chỗ vừa ghé ở lần chạy trước thì ít muốn vào lại, lâu chưa ghé thì hơi muốn hơn
+  const weights = Object.fromEntries(Object.entries(PROFILE.excursionTypeWeights).map(([k, w]) => [k, w * homeMemory.visitFactor(saved, k)]));
+  let excursions = shuffle(pickWeightedExcursions(excursionCount, { ...PROFILE, excursionTypeWeights: weights }));
   // Có thông báo chưa đọc (chấm số trên tab Notifications) thì người thật hay bấm vào xem -- và thường xem SỚM trong phiên.
   // Tỉ lệ rút mỗi lần (không phải lần nào thấy chấm đỏ cũng bấm), chỉ khi phiên đủ thời gian cho ít nhất 1 chuyến.
   let notifFirst = false;
-  if (maxAffordableExcursions > 0 && await hasUnreadNotifications(page) && Math.random() < humanBetween(0.55, 0.9)) {
+  if (durationMs > 20000 && await hasUnreadNotifications(page) && Math.random() < humanBetween(0.55, 0.9)) {
     const at = excursions.indexOf('notifications');
     if (at >= 0) excursions.splice(at, 1);
-    else if (excursions.length >= maxAffordableExcursions) excursions.pop();
     notifFirst = Math.random() < 0.7;
     excursions.splice(notifFirst ? 0 : randomInt(0, excursions.length), 0, 'notifications');
     log(`[browse] Thấy có thông báo chưa đọc -- sẽ ghé Notifications${notifFirst ? ' sớm' : ''}.`);
@@ -2277,14 +2495,13 @@ async function browseHomeVaried(page, log, deps = {}, options = {}) {
   if (durationMs >= CONFIG.settingsMinSessionMs && Math.random() < PROFILE.settingsVisitChance) {
     excursions.splice(randomInt(0, excursions.length), 0, 'settings');
   }
+  const plan = planExcursions(excursions, deadline - Date.now(), notifFirst);
+  excursions = plan.names;
   log(`[browse] Chuyến đi phiên này (đã xáo thứ tự, ${excursions.length} việc): ${excursions.join(', ') || '(không có, chỉ đọc + cuộn)'}`);
 
   const earliestMs = 3000;
   const latestMs = Math.max(earliestMs + 1000, durationMs - 5000);
-  const excursionTimes = excursions
-    .map(() => Date.now() + humanBetween(earliestMs, latestMs))
-    .sort((a, b) => a - b);
-  if (notifFirst && excursionTimes.length) excursionTimes[0] = Math.min(excursionTimes[0], Date.now() + humanBetween(earliestMs, earliestMs + 5000)); // ghé thông báo sau vài giây lướt
+  const excursionTimes = plan.offsets.map((ms) => Date.now() + ms);
 
   // Mốc thời gian ngẫu nhiên cho từng task, rải trong cùng khoảng với các chuyến đi.
   const taskTimes = tasks.map(() => Date.now() + humanBetween(earliestMs, latestMs)).sort((a, b) => a - b);
@@ -2293,12 +2510,15 @@ async function browseHomeVaried(page, log, deps = {}, options = {}) {
   let likesLeft = rollLikesBudget(mood);
   let excursionIndex = 0;
   let taskIndex = 0;
+  page.__browse.reserved = () => excursions.slice(excursionIndex).reduce((sum, name) => sum + (CONFIG.excursionCostMs[name] || 15000) * 0.8, 0);
+  page.__browse.nextTripAt = () => excursionTimes[excursionIndex] ?? Infinity; // giờ định đi chuyến kế tiếp
+  let lostCount = 0; // số lần liên tiếp thấy mình không ở Home
   let rushLogged = false;
   let nextSpecialAt = 0; // mốc sớm nhất được làm chuyến đi/task tiếp theo (xem CONFIG.specialGapMsRange)
   let lastAction = 'start';
   let consecutiveErrors = 0;
   const recoveryState = { count: 0, giveUp: false }; // theo dõi số lần thử goBack() thoát login xuyên suốt cả phiên
-  const showPostsState = { ignoredUntil: 0 }; // [UPDATE U1] nhớ lần "kệ" ô Show posts
+  const showPostsState = { ignoredUntil: 0, pillIgnoredUntil: Date.now() + randomBetween(5000, 15000), pillClicks: 0 }; // [UPDATE U1] nhớ lần "kệ" ô Show posts
 
   // Lùi deadline + mọi mốc chưa tới thêm đúng thời gian task vừa chiếm -- thời gian lướt thật không bị task "ăn" mất.
   const shiftSchedule = (ms) => {
@@ -2310,7 +2530,7 @@ async function browseHomeVaried(page, log, deps = {}, options = {}) {
   while (Date.now() < deadline || taskIndex < tasks.length) { // hết giờ mà còn task chưa chạy thì vẫn lướt tiếp tới khi chạy hết
     if (timeLeft() < CONFIG.minTimeLeftToStartTaskMs) {
       log(`[browse] Sắp hết giờ script (còn ${Math.round(timeLeft() / 1000)}s) -- dừng phiên${taskIndex < tasks.length ? `, ${tasks.length - taskIndex} việc chưa chạy để lần sau` : ''}.`);
-      return false;
+      return taskIndex >= tasks.length; // mọi việc đã xong thì vẫn tính là 1 lần lướt, chỉ còn việc dở mới báo chưa xong (14/12/2026)
     }
     const rush = timeLeft() < (tasks.length - taskIndex) * CONFIG.taskTimeEstimateMs + 30000;
     if (rush && taskIndex >= tasks.length) { log(`[browse] Còn ${Math.round(timeLeft() / 1000)}s trước khi hết giờ script -- kết thúc phiên lướt sớm.`); return true; }
@@ -2326,6 +2546,17 @@ async function browseHomeVaried(page, log, deps = {}, options = {}) {
     }
     if (recovered) { lastAction = 'recover'; consecutiveErrors = 0; continue; }
     await dismissCloseButtonIfPresent(page, log, clickVisibly, deps); // [UPDATE U4]
+
+    // Mọi việc bên dưới đều tính là đang ở Home -- lỡ lạc sang trang khác (bấm nhầm, trang mở muộn) thì quay về trước đã (14/12/2026)
+    if (!isHomeUrl(page)) {
+      if (page.isClosed()) { log('[browse] Trang đã đóng -- dừng hẳn phiên lướt Home.'); return false; }
+      if (++lostCount > 4) { log('[browse] Thử mãi không về được Home -- dừng phiên.'); return false; }
+      log(`[browse] Đang lạc ở ${page.url().slice(0, 80)} -- quay về Home.`);
+      await page.waitForTimeout(randomBetween(600, 1800)); // nhận ra mình đang ở trang khác
+      await backToHome(page, log, moveMouseVisibly, clickVisibly, deps).catch(() => {});
+      continue;
+    }
+    lostCount = 0;
 
     // Watchdog: lỗi liên tiếp quá nhiều -- thử quay lại Home để hồi
     // phục thay vì cứ lặp lại lỗi vô hạn. Dùng chung backToHome() (chỉ
@@ -2343,10 +2574,13 @@ async function browseHomeVaried(page, log, deps = {}, options = {}) {
 
     // Tới lúc cho chuyến đi tiếp theo chưa?
     const nearEnd = browseState(page).nearEnd && taskIndex >= tasks.length; // sắp hết phiên: không mở thêm chuyến đi / tab mới
-    if (special && !rush && !nearEnd && timeLeft() > 60000 && excursionIndex < excursions.length && Date.now() >= excursionTimes[excursionIndex]) {
+    // Chuyến đã lên lịch mà tới lượt muộn: còn được gần nửa thời gian thì vẫn đi (lố phiên vài giây như người xem nốt), ít hơn thì thôi
+    const enough = excursionIndex < excursions.length && (taskIndex < tasks.length || deadline - Date.now() > (CONFIG.excursionCostMs[excursions[excursionIndex]] || 15000) * 0.45);
+    if (special && !rush && enough && timeLeft() > 60000 && Date.now() >= excursionTimes[excursionIndex]) {
       const name = excursions[excursionIndex];
       excursionIndex++;
       lastAction = name;
+      saved.visits[name] = Date.now();
       try {
         await EXCURSION_HANDLERS[name](page, log, moveMouseVisibly, clickVisibly, mood, deps, { deadline }); // [UPDATE U4] trước đây không truyền deps; [UPDATE U2] + hạn phiên cho Explore
         consecutiveErrors = 0;
@@ -2404,6 +2638,11 @@ async function browseHomeVaried(page, log, deps = {}, options = {}) {
         consecutiveErrors = 0;
         continue;
       }
+      if (!nearEnd && await maybeClickNewPostsPill(page, log, moveMouseVisibly, clickVisibly, mood, deps, showPostsState)) {
+        lastAction = 'newPostsPill';
+        consecutiveErrors = 0;
+        continue;
+      }
     } catch (err) {
       if (page.isClosed()) {
         log('[browse] Trang đã đóng (phát hiện khi xử lý lỗi "Show posts") -- dừng hẳn phiên lướt Home.');
@@ -2417,7 +2656,7 @@ async function browseHomeVaried(page, log, deps = {}, options = {}) {
 
     // Thỉnh thoảng ghé "Following" thay vì 1 nhịp đọc + cuộn bình
     // thường.
-    if (!nearEnd && Math.random() < PROFILE.followingTabVisitChance) {
+    if (!nearEnd && hasTime(page, 12000) && Math.random() < PROFILE.followingTabVisitChance) {
       lastAction = 'followingTab';
       try {
         await visitFollowingTab(page, log, moveMouseVisibly, clickVisibly, deps); // [UPDATE U4]
@@ -2470,5 +2709,6 @@ module.exports.__test = {
   CONFIG,
   MOOD_PRESETS,
   PROFILE,
+  planExcursions,
   SETTINGS_SECTIONS, // [UPDATE U3]
 };
