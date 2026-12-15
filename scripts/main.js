@@ -25,8 +25,8 @@ const OPEN_CHECKIP = true;
 // BẬT = đăng nhập Telegram Web từ Telegram Portable gắn với profile này (nút ✈ / cột GX Excel), chạy sau khi check trạng thái X, trước khi đăng nhập X.
 // Đặt trong file .env: RUN_TELEGRAM=1 (bật, mặc định khi không ghi) / RUN_TELEGRAM=0 (bỏ qua Telegram).
 // TẠM TẮT từ 14/12/2026 (đang hoàn thiện phần lướt X Home). Bật lại: xoá dòng `= false` và bỏ dấu // ở dòng dưới.
-const RUN_TELEGRAM = false;
-// const RUN_TELEGRAM = !/^(0|false|no|off)$/i.test(String(process.env.RUN_TELEGRAM || '1').trim());
+// const RUN_TELEGRAM = false;
+const RUN_TELEGRAM = !/^(0|false|no|off)$/i.test(String(process.env.RUN_TELEGRAM || '1').trim());
 
 const { getDeviceInfo } = require('common/xlv1_getDeviceInfo');
 const { getXStatus } = require('xlv/xlv1_getXStatus');
