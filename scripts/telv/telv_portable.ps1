@@ -33,7 +33,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 if (-not $Root) { # chay tay khong truyen -Root -> doc TG_PORTABLE_ROOT tu file .env cua project (cung 1 cho voi server)
-  $Root = 'C:\PROJECT_MAIN\tele_portable_data_2PF'
+  $Root = '..\tele_portable_data_2PF'
   $envFile = Join-Path $PSScriptRoot '..\..\.env'
   if (Test-Path $envFile) {
     foreach ($l in Get-Content $envFile -Encoding UTF8) { if ($l -match '^\s*TG_PORTABLE_ROOT\s*=\s*(.+?)\s*$') { $Root = $Matches[1].Trim('"', "'") } }
@@ -313,6 +313,27 @@ function Open-Menu {
 
 function Key($name, $n = 1) { for ($i = 0; $i -lt $n; $i++) { Need-Front; [TgUi]::Press($VK[$name]); Start-Sleep -Milliseconds (180 + (Get-Random -Max 200)) } }
 
+# Ghep cac dong OCR thanh hang dung thu tu mat doc (tren -> duoi, trai -> phai). Chu dam "Login code:" va phan sau co the bi OCR tach
+# thanh 2 dong lech nhau 1-2px -> sap theo y don thuan se dao nguoc thu tu, tim khong ra ma.
+function Join-Rows($lines) {
+  $rows = @(); $cur = @(); $cy = 0; $ch = 0
+  foreach ($l in @($lines | Sort-Object { $_.y + $_.h / 2 })) {
+    $mid = $l.y + $l.h / 2
+    if ($cur.Count -and [Math]::Abs($mid - $cy) -gt ([Math]::Max($ch, $l.h) * 0.5)) { $rows += (($cur | Sort-Object x | ForEach-Object { $_.text }) -join ' '); $cur = @() }
+    if (-not $cur.Count) { $cy = $mid; $ch = $l.h }
+    $cur += $l
+  }
+  if ($cur.Count) { $rows += (($cur | Sort-Object x | ForEach-Object { $_.text }) -join ' ') }
+  return ($rows -join "`n")
+}
+# Ma dang nhap trong khung chat, cu -> moi. Tin nhan theo NGON NGU cua account (Login code: / Ma dang nhap: / ...) -> khong dua vao chu "code":
+# nhan ca day 5-6 so dung ngay sau dau hai cham. OCR co the chen dau cach giua cac so ("1 1129") -> bo dau cach.
+function Find-Codes([string]$text) {
+  $out = @()
+  foreach ($m in [regex]::Matches($text, '(?i)(?:code\D{0,20}|[:;]\s*)(\d(?: ?\d){4,5})(?![\d:])')) { $out += $m.Groups[1].Value.Replace(' ', '') }
+  return , $out
+}
+
 # ---------------------------------------------------------------- 1) khoa cua so Portable
 $workdir = Join-Path (Join-Path $Root $Profile) 'Telegram'
 # So -workdir cua tien trinh voi folder nay (bo qua / hay \ va dau \ cuoi): Telegram tu mo lai sau khi doi cai dat
@@ -445,25 +466,40 @@ switch ($Action) {
     # ket qua: dong bat dau bang ten chat, nam HAN duoi o tim kiem (bo qua chinh chu dang go trong o)
     $cands = @($lines | Where-Object { $_.text -match ('^' + [regex]::Escape($ChatName) + '\b') -and $_.y -gt ($sb.y + $sb.h + 8) } | Sort-Object y)
     if ($cands.Count -eq 0) { Fail "Khong thay ket qua tim kiem '$ChatName'" }
-    $t = $cands[0]
-    Safe-Click ($t.x + [int]([Math]::Min($t.w, 120) / 2)) ($t.y + [int]($t.h / 2))
-    Start-Sleep -Milliseconds 1500
-    Key 'END' 1
-    Start-Sleep -Milliseconds 800
-
-    $lines = Read-Screen 'chat'
-    # Kiem tra dung chat dich vu: tieu de co chu "service notifications"
-    $svc = $lines | Where-Object { $_.text -match '(?i)service notifications' } | Select-Object -First 1
-    if (-not $svc) { Write-Host '    CANH BAO: khong thay "service notifications" o tieu de -- co the khong phai chat 777000' }
+    # Nhieu ket qua cung ten "Telegram" (kenh, nhom...) -> mo lan luot toi khi tieu de dung la chat dich vu ("service notifications")
+    $svc = $null; $first = $null
+    for ($i = 0; $i -lt [Math]::Min(3, $cands.Count); $i++) {
+      if ($i -gt 0) {
+        Key 'ESC' 3
+        [void](Click-Text (Read-Screen 'home') '^Search')
+        Start-Sleep -Milliseconds 500
+        Need-Front; [TgUi]::TypeText($ChatName)
+        Start-Sleep -Milliseconds 1500
+      }
+      $t = $cands[$i]
+      Safe-Click ($t.x + [int]([Math]::Min($t.w, 120) / 2)) ($t.y + [int]($t.h / 2))
+      Start-Sleep -Milliseconds 1500
+      Key 'END' 1
+      Start-Sleep -Milliseconds 800
+      $lines = Read-Screen 'chat'
+      if ($null -eq $first) { $first = $lines }
+      $svc = $lines | Where-Object { $_.text -match '(?i)service notif' } | Select-Object -First 1
+      if ($svc) { break }
+      Write-Host ('    ket qua {0}: tieu de khong co "service notifications" -- khong phai chat 777000?' -f ($i + 1))
+    }
+    if (-not $svc) { $lines = $first }   # khong xac nhan duoc chat nao -> dung ket qua dau tien nhu truoc
     # Cua so rong: danh sach chat (cot trai) hien CANH khung chat -> chi doc khung chat (tu cot tieu de tro sang phai),
     # khong thi tin xem truoc cua nhom khac co chu "code 12345" bi doc nham.
     if ($svc -and $svc.x -gt ($sb.x + 150)) { $lines = @($lines | Where-Object { $_.x -ge ($svc.x - 40) }) }
-    $text = ($lines | Sort-Object y | ForEach-Object { $_.text }) -join "`n"
-    $ms = [regex]::Matches($text, '(?i)code\D{0,20}(\d{5,6})')
-    if ($ms.Count -eq 0) { Key 'ESC' 2; Fail 'Khong thay ma (dang "code ... 12345") trong chat' }
-    $code = $ms[$ms.Count - 1].Groups[1].Value   # tin moi nhat nam duoi cung
+    $text = Join-Rows $lines
+    $codes = Find-Codes $text
+    # seen: may dong cuoi khung chat, CHE HET chu so -- de ghi log khi khong doc duoc ma
+    $seen = ((($text -split "`n") | Select-Object -Last 8) -join ' | ') -replace '\d', '#'
+    if ($seen.Length -gt 300) { $seen = $seen.Substring($seen.Length - 300) }
     Key 'ESC' 2
+    if ($codes.Count -eq 0) { Result @{ ok = $false; noCode = $true; chatOk = [bool]$svc; seen = $seen; error = 'Khong thay ma trong chat' }; exit 1 }
+    $code = $codes[$codes.Count - 1]   # tin moi nhat nam duoi cung
     Write-Host ('    da doc ma ({0} so)' -f $code.Length)
-    Result @{ ok = $true; code = $code }
+    Result @{ ok = $true; code = $code; chatOk = [bool]$svc; seen = $seen }
   }
 }

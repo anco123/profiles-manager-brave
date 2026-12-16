@@ -255,7 +255,12 @@ async function loginTelegramWeb(page, context, log, require, portableProfile, op
   }
 
   // Mã đang có sẵn trong chat 777000 TRƯỚC khi xin mã -- để lát nữa chỉ nhận mã MỚI
-  const base = await runPortable('code', portableProfile, portableRoot);
+  let base = await runPortable('code', portableProfile, portableRoot);
+  if (!base.ok && !base.noCode) {                          // lỗi thao tác (bị che, mất focus...) chứ không phải chat chưa có mã -> đọc lại 1 lần
+    L(`Chưa đọc được chat 777000: ${base.error || '?'} -- thử lại.`);
+    await page.waitForTimeout(3000);
+    base = await runPortable('code', portableProfile, portableRoot);
+  }
   const baseline = base.ok ? base.code : null;
   L(baseline ? 'Chat 777000 đang có 1 mã cũ -- sẽ chờ mã khác mã này.' : 'Chat 777000 chưa có mã nào đọc được.');
 
@@ -280,9 +285,11 @@ async function loginTelegramWeb(page, context, log, require, portableProfile, op
     await pause(page, 3000, 5000);
     const deadline = Date.now() + (opts.codeTimeoutMs || 120000);
     let code = null;
-    while (Date.now() < deadline) {
+    for (let n = 1; Date.now() < deadline; n++) {
       const r = await runPortable('code', portableProfile, portableRoot);
       if (r.ok && r.code && r.code !== baseline) { code = r.code; break; }
+      // Ghi rõ vì sao chưa có mã (r.seen đã che hết chữ số) -- trước đây im lặng tới khi hết giờ nên không biết hỏng ở đâu
+      L(`Lần ${n}: ${r.ok ? 'vẫn chỉ thấy mã cũ' : r.error || '?'}${r.chatOk === false ? ' (KHÔNG chắc đang ở đúng chat 777000)' : ''}${r.seen ? ` -- màn hình: "${r.seen}"` : ''}`);
       await page.waitForTimeout(4000 + Math.random() * 3000);
     }
     if (!code) return fail('TG_Code_Timeout', 'chờ mã ở Portable');

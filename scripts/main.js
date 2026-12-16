@@ -69,9 +69,7 @@ if (OPEN_CHECKIP) {
 const row = input ? JSON.parse(input) : {};
 const username = row.D;
 //const username = 'MannsRikki83882';
-if (!username) {
-  throw new Error('Thiếu username X (kiểm tra cột D trong Excel)');
-}
+// Thiếu username: chưa dừng ở đây -- vẫn đăng nhập Telegram trước, rồi mới báo lỗi ở phần X bên dưới
 
 // const phantomSeedPharse = row.R;
 // // await debugPhantomPopup(page, context, log);
@@ -174,16 +172,24 @@ log(`User-Agent: ${deviceInfo.userAgent}`);
 // ĐÚNG 1 lần nữa -- không lặp vô hạn, vì rất có thể là do cả dải IP
 // của nhà cung cấp proxy này đang bị x.com để ý, không riêng gì 1 IP.
 
-let xStatus;
-try {
-  xStatus = await getXStatus(username, proxyInfo, log);
-} catch (err) {
-  if (err.xBlockedThisProxy || err.proxyBroken) {
-    log('[main] getXStatus lỗi do proxy -- xoay thêm 1 IP mới rồi thử lại đúng 1 lần...');
-    await changeProxy(context, proxyInfo, log, { force: true }); // force: IP này bị x.com chặn -- đánh dấu hỏng, bắt buộc xoay IP khác
-    xStatus = await getXStatus(username, proxyInfo, log); // để lỗi tự văng ra ngoài nếu vẫn fail -- không retry thêm nữa
-  } else {
-    throw err; // lỗi khác (không liên quan proxy) -- không có lý do gì để đổi proxy rồi thử lại
+// Kiểm tra X LỖI (proxy bị x.com chặn, mạng lỗi, thiếu username...) thì KHÔNG dừng: ghi nhận "Unknown" rồi đi tiếp sang Telegram.
+let xStatus = 'Unknown';
+if (!username) {
+  log('[cảnh báo] Thiếu username X (kiểm tra cột D trong Excel) -- bỏ qua bước kiểm tra X, sang Telegram.');
+} else {
+  try {
+    try {
+      xStatus = await getXStatus(username, proxyInfo, log);
+    } catch (err) {
+      if (!err.xBlockedThisProxy && !err.proxyBroken) throw err; // lỗi khác (không liên quan proxy) -- không có lý do gì để đổi proxy rồi thử lại
+      log('[main] getXStatus lỗi do proxy -- xoay thêm 1 IP mới rồi thử lại đúng 1 lần...');
+      await changeProxy(context, proxyInfo, log, { force: true }); // force: IP này bị x.com chặn -- đánh dấu hỏng, bắt buộc xoay IP khác
+      xStatus = await getXStatus(username, proxyInfo, log);
+    }
+  } catch (err) {
+    if (page.isClosed()) throw err; // Brave đã đóng (tắt tay / hết giờ) -- không còn gì để chạy tiếp
+    xStatus = 'Unknown';
+    log(`[lỗi] Kiểm tra X thất bại: ${String(err.message).split('\n')[0]} -- bỏ qua, chạy tiếp Telegram.`);
   }
 }
 
@@ -235,6 +241,7 @@ if (RUN_TELEGRAM) {
 // Suspended / Not_Found: vẫn làm Telegram ở trên, chỉ bỏ phần đăng nhập + lướt X (14/12/2026)
 if (xStatus === 'Suspended' || xStatus === 'NotFound') { log(`Tài khoản ${xStatus} -- xong Telegram, bỏ qua phần X.`); return; }
 if (!RUN_LOGIN) { log('RUN_LOGIN đang tắt -- chỉ check trạng thái, dừng ở đây.'); return; }
+if (!username) throw new Error('Thiếu username X (kiểm tra cột D trong Excel) -- đã xong bước Telegram, không đăng nhập X được.');
 // Unknown (trang hồ sơ không hiện dấu hiệu chắc chắn: lỗi / bị chặn / bắt đăng nhập) -- RUN_LOGIN bật thì vẫn thử đăng nhập.
 if (xStatus === 'Unknown') log('[cảnh báo] Không xác định được trạng thái X qua cửa sổ ẩn danh -- vẫn thử đăng nhập.');
 

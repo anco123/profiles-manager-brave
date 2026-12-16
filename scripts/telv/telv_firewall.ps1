@@ -19,7 +19,7 @@ param(
 $ErrorActionPreference = 'Stop'
 if (-not $Exe) {
   # Doc TG_PORTABLE_ROOT tu file .env cua project (cung 1 cho voi server)
-  $root = 'C:\PROJECT_MAIN\tele_portable_data_2PF'
+  $root = '..\tele_portable_data_2PF'
   $envFile = Join-Path $PSScriptRoot '..\..\.env'
   if (Test-Path $envFile) {
     foreach ($l in Get-Content $envFile -Encoding UTF8) { if ($l -match '^\s*TG_PORTABLE_ROOT\s*=\s*(.+?)\s*$') { $root = $Matches[1].Trim('"', "'") } }
