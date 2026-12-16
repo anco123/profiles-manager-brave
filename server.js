@@ -80,7 +80,7 @@ const PORT = process.env.PORT || 3000;
 // without exporting anything in your actual shell.
 const ENV_FILE = path.join(__dirname, '.env');
 const MULTI_LINE_ENV = new Set(['TG_2FA_PASSWORD']); // biến được viết nhiều dòng trong .env -> gộp lại (mỗi dòng 1 giá trị, giữ thứ tự)
-const FROM_DOTENV = new Set(); // biến lấy từ .env (machines.json thắng được) -- biến đặt thẳng khi chạy lệnh (DATA_DIR=... npm start) thì không
+const FROM_DOTENV = new Set(); // biến lấy từ .env -- biến đặt thẳng khi chạy lệnh (DATA_DIR=... npm start) thắng .env nên không nằm trong này
 if (fs.existsSync(ENV_FILE)) {
   fs.readFileSync(ENV_FILE, 'utf-8').split('\n').forEach((line) => {
     const trimmed = line.trim();
@@ -95,22 +95,8 @@ if (fs.existsSync(ENV_FILE)) {
   });
 }
 
-// machines.json (CÓ trong git -- 3 máy dùng chung 1 repo, mỗi máy 1 folder profile): cấu hình riêng từng máy theo TÊN MÁY (os.hostname(),
-// không phân biệt hoa thường), VD { "PC-NHA": { "DATA_DIR": "..\\Profile", "CHROME_PATH": "..\\GoogleChromePortable\\App\\Chrome-bin\\chrome.exe" } }.
-// Pull về máy nào cũng tự lấy đúng cấu hình của máy đó. machines.json THẮNG .env với mục nó ghi (Settings / .env cũ hay còn sót DATA_DIR
-// trỏ về data\ -- không được để nó lấn cấu hình theo máy); mục machines.json không ghi thì vẫn lấy ở .env.
 const MACHINE = os.hostname();
-let MACHINE_CONFIG = null;
-try {
-  const all = JSON.parse(fs.readFileSync(path.join(__dirname, 'machines.json'), 'utf-8'));
-  // không có mục đúng tên máy -> dùng mục "*" (mặc định cho mọi máy khác)
-  const mine = Object.entries(all || {}).find(([k]) => k.toLowerCase() === MACHINE.toLowerCase()) || (all && all['*'] ? ['*', all['*']] : null);
-  if (mine && mine[1] && typeof mine[1] === 'object') {
-    MACHINE_CONFIG = { ...mine[1], key: mine[0] };
-    for (const [k, v] of Object.entries(mine[1])) if (k !== 'key' && v != null && String(v).trim() !== '' && (!(k in process.env) || FROM_DOTENV.has(k))) process.env[k] = String(v).trim();
-  }
-} catch (err) { if (err.code !== 'ENOENT') console.warn(`machines.json lỗi, bỏ qua: ${err.message}`); }
-console.log(`Máy này: ${MACHINE}${!MACHINE_CONFIG ? ' (chưa có trong machines.json)' : MACHINE_CONFIG.key === '*' ? ' -- dùng mục mặc định "*" trong machines.json' : ' -- dùng cấu hình trong machines.json'}`);
+console.log(`Máy này: ${MACHINE}`);
 // DATA_DIR tương đối (..\\Profile) tính từ thư mục project -- ghi lại đường dẫn đầy đủ vào process.env để scripts/datapaths.js đọc cùng 1 chỗ
 if (process.env.DATA_DIR && process.env.DATA_DIR.trim()) process.env.DATA_DIR = path.resolve(__dirname, process.env.DATA_DIR.trim());
 
@@ -173,11 +159,11 @@ function autoDetectDataDir() {
   return fs.existsSync(path.join(sibling, 'profiles.json')) ? sibling : path.join(__dirname, 'data');
 }
 const DATA_DIR = process.env.DATA_DIR || autoDetectDataDir();
-console.log(`Folder profile: ${DATA_DIR} (${MACHINE_CONFIG && MACHINE_CONFIG.DATA_DIR && process.env.DATA_DIR === path.resolve(__dirname, String(MACHINE_CONFIG.DATA_DIR).trim()) ? 'machines.json' : process.env.DATA_DIR ? (FROM_DOTENV.has('DATA_DIR') ? '.env' : 'biến môi trường lúc chạy') : 'mặc định'})`);
+console.log(`Folder profile: ${DATA_DIR} (${process.env.DATA_DIR ? (FROM_DOTENV.has('DATA_DIR') ? '.env' : 'biến môi trường lúc chạy') : 'mặc định'})`);
 const PROFILES_FILE = path.join(DATA_DIR, 'profiles.json');
 const PROFILES_ROOT = path.join(DATA_DIR, 'profiles'); // one sub-folder per profile = one persistent browser profile
 // Telegram Portable: mỗi Brave profile gắn với 1 folder <TG_PORTABLE_ROOT>\<số>\Telegram (workdir), exe dùng chung ở _Base_Telegram_File
-// Folder gốc chứa các Portable (<gốc>\1, <gốc>\2...). Đặt TG_PORTABLE_ROOT trong machines.json (theo máy) hoặc .env; đường dẫn tương đối
+// Folder gốc chứa các Portable (<gốc>\1, <gốc>\2...). Đặt TG_PORTABLE_ROOT trong .env; đường dẫn tương đối
 // tính từ thư mục project. Không đặt -> folder tele_portable_data_2PF nằm CẠNH project.
 const TG_PORTABLE_ROOT = path.resolve(__dirname, String(process.env.TG_PORTABLE_ROOT || '').trim() || path.join('..', 'tele_portable_data_2PF'));
 process.env.TG_PORTABLE_ROOT = TG_PORTABLE_ROOT; // script (telv1_loginWeb.js) chạy trong cùng process -> đọc lại đúng giá trị này
@@ -191,14 +177,14 @@ const SCRIPT_SUBDIRS = ['common', 'xlv', 'dislv', 'telv', 'needToSet']; // thư 
 const SNIPPETS_FILE = path.join(DATA_DIR, 'snippets.json');
 
 // --- make sure our data folders exist on first run ---
-// Folder profile (VD F:\AdditionSolfware\An_AntiDetectTool\Profile) chưa có thì tạo luôn. Chỉ KHÔNG tạo được khi chính ổ đĩa không có
+// Folder profile (VD F:\AdditionSolfware\An_AntiDetectTool\Profile_2PF) chưa có thì tạo luôn. Chỉ KHÔNG tạo được khi chính ổ đĩa không có
 // (máy không có ổ F:) -- dừng hẳn với lời nhắn rõ ràng, KHÔNG lặng lẽ dùng folder khác (dữ liệu profile sẽ bị tách ra 2 nơi).
 try {
   fs.mkdirSync(PROFILES_ROOT, { recursive: true }); // tạo luôn cả DATA_DIR + <folder profile>\profiles
 } catch (err) {
   const drive = path.parse(DATA_DIR).root;
   console.error(`\nKHÔNG tạo được folder profile "${DATA_DIR}": ${err.message}`);
-  if (drive && !fs.existsSync(drive)) console.error(`Máy này (${MACHINE}) không có ổ ${drive} -- cắm / gán ổ ${drive} hoặc thêm mục "${MACHINE}": { "DATA_DIR": "<folder khác>" } vào machines.json.`);
+  if (drive && !fs.existsSync(drive)) console.error(`Máy này (${MACHINE}) không có ổ ${drive} -- cắm / gán ổ ${drive} hoặc sửa DATA_DIR trong file .env sang folder khác.`);
   process.exit(1);
 }
 if (!fs.existsSync(PROFILES_ROOT)) fs.mkdirSync(PROFILES_ROOT, { recursive: true });
@@ -582,7 +568,7 @@ const TGP = require('./scripts/telv/telv_proxy');
 // Cầu nối SOCKS5 -> HTTP CONNECT (scripts/telv/telv_bridge.js): proxy HTTP (Squid) chặn HTTP thường tới máy chủ Telegram, chỉ cho
 // đường hầm CONNECT -> Portable dùng proxy HTTP thì Telegram được đặt SOCKS5 127.0.0.1:<cổng riêng>, cầu nối đưa từng kết nối qua
 // CONNECT của đúng proxy HTTP đó (vẫn ra IP proxy). Proxy SOCKS5 dán vào bảng -> Telegram đi thẳng, không qua cầu.
-// TG_HTTP_BRIDGE=0 (machines.json / .env) = tắt cầu nối, ghi thẳng proxy HTTP vào Telegram như cũ.
+// TG_HTTP_BRIDGE=0 (.env) = tắt cầu nối, ghi thẳng proxy HTTP vào Telegram như cũ.
 const TGB = require('./scripts/telv/telv_bridge');
 const TG_BRIDGE_ON = String(process.env.TG_HTTP_BRIDGE ?? '1').trim() !== '0';
 const TG_BRIDGE_BASE = parseInt(process.env.TG_BRIDGE_BASE_PORT, 10) || 47100; // folder N -> cổng 47100 + N
@@ -951,7 +937,7 @@ function writeEnvValues(updates) {
 }
 
 app.get('/api/settings', (req, res) => {
-  res.json({ dataDir: DATA_DIR, chromePath: CHROME_PATH, autoClearCacheAfterRun: AUTO_CLEAR_CACHE_AFTER_RUN, machine: MACHINE, machineConfig: MACHINE_CONFIG });
+  res.json({ dataDir: DATA_DIR, chromePath: CHROME_PATH, autoClearCacheAfterRun: AUTO_CLEAR_CACHE_AFTER_RUN, machine: MACHINE });
 });
 
 app.post('/api/settings', (req, res) => {

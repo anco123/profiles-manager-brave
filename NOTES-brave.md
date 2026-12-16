@@ -8,10 +8,10 @@ Tóm tắt những gì đã đổi so với bản gốc (Chrome Portable), lý d
 |---|---|
 | Project | `C:\PROJECT_MAIN\profiles-manager-brave` |
 | Brave portable | `C:\PROJECT_MAIN\brave-v1.102.28-win32-x64\brave.exe` (nằm **cạnh** project, không có trong git) |
-| Dữ liệu profile | `F:\AdditionSolfware\An_AntiDetectTool\Profile` (mọi máy, theo mục `"*"` trong `machines.json`) |
+| Dữ liệu profile | `F:\AdditionSolfware\An_AntiDetectTool\Profile_2PF` (`DATA_DIR` trong `.env` của từng máy) |
 
 - Không cần `.env`. Server tự tìm thư mục `brave-v…-win32-x64` cạnh project (lên tới 4 cấp thư mục cha, nhiều bản thì lấy bản mới nhất); không thấy thì quay về `GoogleChromePortable`. Cập nhật Brave: giải nén bản mới cạnh bản cũ.
-- Folder profile chưa có thì server tự tạo lúc khởi động. Máy không có ổ F thì server dừng và báo; cần folder khác thì thêm mục theo tên máy vào `machines.json`.
+- Folder profile chưa có thì server tự tạo lúc khởi động. Máy không có ổ F thì server dừng và báo; cần folder khác thì sửa `DATA_DIR` trong `.env`.
 - Máy mới: `git pull`, `npm ci`, đặt thư mục Brave cạnh project, `npm start`.
 
 ## Đã đổi (theo thứ tự commit)
@@ -28,7 +28,7 @@ Tóm tắt những gì đã đổi so với bản gốc (Chrome Portable), lý d
    - **`markNative`**: hàm thay thế là method (không có `prototype`, không gọi được bằng `new`), `length` như bản gốc, getter gọi sai receiver ném `Illegal invocation`, stack trace không lộ script chèn vào. `getParameter` kiểm tra receiver; `enumerateDevices` ghi đè trên `MediaDevices.prototype`.
    - **WebGL**: bỏ lọc danh sách extension (WebGL2 từng mất 15/27).
 5. **Folder ổ F + 1 tab** (`b4cbf34`):
-   - `machines.json`: mọi máy dùng folder ổ F.
+   - `.env`: đặt `DATA_DIR` = folder profile (mẫu: `.env.example`).
    - Mỗi lần Launch chỉ có 1 tab: Brave mặc định mở lại toàn bộ tab của lần trước. Đặt `session.restore_on_startup = 5` và xoá danh sách tab đã lưu (`Sessions`, `Current/Last Session`, `Current/Last Tabs`) trước khi mở. Cookie, đăng nhập, lịch sử giữ nguyên.
 
 6. **Rà soát + dọn dẹp**:

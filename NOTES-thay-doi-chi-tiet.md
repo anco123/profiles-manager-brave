@@ -29,7 +29,7 @@ Thống kê dòng code:
 | **HTML / CSS** | `public/index.html`, `public/style.css`: nút ✈ ✎ 🌐, bảng "Change Tele proxy" |
 | **PowerShell 5.1** | `scripts/telv/telv_portable.ps1` (điều khiển cửa sổ Telegram), `scripts/telv/telv_firewall.ps1` (luật firewall). Server cũng gọi PowerShell để tìm tiến trình, đọc kết nối mạng và đóng Telegram |
 | **C# (nhúng trong PowerShell bằng `Add-Type`)** | Lớp `TgUi` trong `telv_portable.ps1`: gọi thẳng Win32 API qua P/Invoke (`SendInput`, `PrintWindow`, `SetForegroundWindow`…) |
-| **JSON / .env** | `machines.json`, `.env`, `.env.example`, `profiles.json`, `gpu-cache.json`, `proxy-pool.json` |
+| **JSON / .env** | `.env`, `.env.example`, `profiles.json`, `gpu-cache.json`, `proxy-pool.json` |
 
 ## 2. Kỹ thuật / kỹ năng đã dùng
 
@@ -159,7 +159,7 @@ Mục tiêu: mỗi profile Brave gắn với 1 Telegram Desktop Portable (`<gố
 |---|---|
 | `.env` (**không có trong git**) | Mọi thông số của máy: Telegram, cầu nối, `RUN_TELEGRAM`, `TG_2FA_PASSWORD`, phần Brave / server (để `#`) |
 | `.env.example` | Mẫu có chú thích cho mọi biến |
-| `machines.json` | Chỉ còn `DATA_DIR` theo tên máy (`"*"` → ổ F) + ghi chú trỏ sang `.env` |
+| `machines.json` | Đã bỏ; `DATA_DIR` chuyển sang `.env` |
 | `telv_portable.ps1`, `telv_firewall.ps1` | Không truyền `-Root` / `-Exe` thì tự đọc `TG_PORTABLE_ROOT` từ `.env` |
 
 ### E. Sắp xếp lại `scripts/`, trace, eslint (CHƯA COMMIT)
@@ -181,7 +181,7 @@ Phần này có trong thư mục làm việc từ trước các việc Telegram 
 
 | Biến | Nơi đặt | Mặc định | Ý nghĩa |
 |---|---|---|---|
-| `DATA_DIR` | `machines.json` (theo tên máy) | `F:\AdditionSolfware\An_AntiDetectTool\Profile` | Folder dữ liệu profile |
+| `DATA_DIR` | `.env` | `F:\AdditionSolfware\An_AntiDetectTool\Profile_2PF` | Folder dữ liệu profile |
 | `CHROME_PATH` | `.env` | tự dò `brave-v…` cạnh project | Đường dẫn trình duyệt |
 | `PORT` / `HOST` | `.env` | 3000 / 127.0.0.1 | Web server |
 | `SHOW_CURSOR` | `.env` | tắt | Chấm đỏ con trỏ khi debug |
@@ -207,7 +207,7 @@ Phần này có trong thư mục làm việc từ trước các việc Telegram 
 | Trace | `data/TRACE` (công tắc), `data/trace-runs/…`, `data/traces/*.zip` | `trace.js`, server | Không |
 | Luật firewall | Windows Firewall, nhóm `TelegramPortableLock` | `telv_firewall.ps1` (Admin) | — |
 | Cấu hình máy | `.env` | người dùng | **Không** |
-| Mẫu cấu hình | `.env.example`, `machines.json` | — | Có |
+| Mẫu cấu hình | `.env.example` | — | Có |
 | Proxy ip2.vn + link xoay | ghi thẳng trong `scripts/common/xlv1_changeProxy.js` | — | Có (bạn đã đồng ý) |
 
 ## 7. Chưa commit / chưa kiểm

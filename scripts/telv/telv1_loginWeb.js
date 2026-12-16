@@ -43,7 +43,7 @@ const path = require('path');
 const { execFile } = require('child_process');
 
 const PS1 = path.join(__dirname, 'telv_portable.ps1');
-// Folder gốc chứa các Portable -- lấy từ config (TG_PORTABLE_ROOT trong machines.json / .env; server đặt sẵn vào process.env)
+// Folder gốc chứa các Portable -- lấy từ config (TG_PORTABLE_ROOT trong .env; server đặt sẵn vào process.env)
 const DEFAULT_PORTABLE_ROOT = process.env.TG_PORTABLE_ROOT || path.resolve(__dirname, '..', '..', '..', 'tele_portable_data_2PF');
 
 // Mật khẩu 2 lớp (cloud password): danh sách trong config -- file .env (KHÔNG có trong git), mỗi dòng 1 mật khẩu, thử từ trên xuống:
