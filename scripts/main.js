@@ -12,7 +12,7 @@
 //   N = alias mail.tm    O = mật khẩu mail.tm   P = domain mail.tm
 //   M = trạng thái (ghi ngược lại bằng writeExcelCell.js) -- ghi NGAY sau bước check (chưa cần đăng nhập):
 //       "Done_X" (hồ sơ hiện bình thường), "Suspended", "Not_Found", "Unknown" (không xác định được).
-//       Bật RUN_LOGIN thì đăng nhập tiếp: lỗi đăng nhập ghi đè M bằng mã lỗi (VD "Cookie_Login_Failed").
+//       Bật RUN_LOGIN thì đăng nhập tiếp: lỗi đăng nhập ghi đè M bằng mã lỗi (VD "Password_Incorrect", "Cookie_Login_Failed").
 
 // BẬT (true) = check trạng thái xong thì đăng nhập + làm tiếp các bước sau (interactX...).
 // TẮT (false) = chỉ check trạng thái X, ghi kết quả vào cột M rồi dừng -- nhanh, không mở phiên đăng nhập.
@@ -262,7 +262,8 @@ log(`Trạng thái đăng nhập X: ${result.status}`);
 
 if (result.status !== 'Done_X') {
   log(`Không phải Done_X (${result.status}) -- dừng lại.`);
-  await writeStatusColumnM(result.status); // VD Cookie_Login_Failed / No_Cookie_Found -- ghi đè kết quả check ở trên
+  await writeStatusColumnM(result.status); // VD Password_Incorrect / Cookie_Login_Failed / No_Cookie_Found -- ghi đè kết quả check ở trên
+  await yellow(result.status, result.status); // chưa đăng nhập được -> hiện vàng ở bảng kết quả Queue, không hiện xanh "thành công"
   return;
 }
 

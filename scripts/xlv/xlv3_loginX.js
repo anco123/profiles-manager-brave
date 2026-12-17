@@ -10,6 +10,8 @@
  * gọi.
  *
  * Trả về: { status: 'Done_X', username } khi login thành công.
+ *         { status: 'Password_Incorrect', username } khi X báo sai mật khẩu -- KHÔNG throw, để hàng đợi không tự thử lại (nhập sai
+ *         nhiều lần X có thể khoá tài khoản); main.js ghi mã này vào cột M.
  *
  * Usage (trong main.js):
  *   const { loginToX } = require('./loginX');
@@ -106,7 +108,23 @@ async function loginToX(page, context, log, require, input) {
       // ô mã một lần, giữ testid cũ làm dự phòng.
       const twoFaInput = page.locator('input[autocomplete="one-time-code"]')
         .or(page.locator('input[data-testid="ocfEnterTextTextInput"]'));
-      const twoFaAppeared = await twoFaInput.first().waitFor({ state: 'visible', timeout: 15000 }).then(() => true).catch(() => false);
+      // Chờ cái nào hiện trước: ô 2FA / Home / dòng báo sai mật khẩu ("The password you entered is incorrect." -- soi trên web thật
+      // 17/12/2026; "Wrong password" là chữ của luồng cũ). Sai mật khẩu thì dừng ngay, không chờ hết giờ rồi báo nhầm là captcha.
+      const wrongPassword = page.getByText(/password you entered is incorrect|wrong password/i).first();
+      let twoFaAppeared = false;
+      for (const end = Date.now() + 15000; Date.now() < end;) {
+        if (await twoFaInput.first().isVisible().catch(() => false)) { twoFaAppeared = true; break; }
+        if (await homeIndicator.isVisible().catch(() => false)) break;
+        if (await wrongPassword.isVisible().catch(() => false)) {
+          await debugShot('password-incorrect');
+          // Chắc chắn đã gõ đúng mật khẩu trong Excel thì mới kết luận mật khẩu sai (gõ lệch phím là lỗi của tool, không phải của tài khoản)
+          const typed = await passwordInput.inputValue({ timeout: 2000 }).catch(() => null);
+          if (typed && typed !== String(password)) throw new Error('X báo sai mật khẩu, nhưng ô mật khẩu KHÁC cột E -- tool gõ lệch, chạy lại profile này');
+          log('X báo SAI MẬT KHẨU ("The password you entered is incorrect") -- dừng, kiểm tra lại cột E trong Excel.');
+          return { status: 'Password_Incorrect', username };
+        }
+        await page.waitForTimeout(500);
+      }
 
       if (twoFaAppeared) {
         if (!totpSecret) throw new Error('Tài khoản đòi 2FA nhưng cột F đang trống');
